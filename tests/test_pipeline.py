@@ -39,6 +39,25 @@ def test_filters_duplicates_and_document_status(client):
     assert send(client, 8, published_at="2031-05-01T04:05:06Z")["reason"] == "future_date"
 
 
+def test_deadline_survives_but_pressure_and_clickbait_do_not(client):
+    deadline = "Applications for the sample course close at 17:00 today."
+    accepted = send(client, 1, title=deadline, kind="document", document_status="draft")
+    assert accepted["status"] == "accepted"
+
+    pressure = send(client, 2, title="You must apply for the sample course before 17:00 today.")
+    assert pressure["status"] == "rejected"
+    assert pressure["reason"] == "no_fact"
+    bait = send(client, 3, title="You won't believe why applications close at 17:00 today")
+    assert bait["reason"] == "clickbait"
+
+    edition = digest(client)
+    (card,) = edition["cards"]
+    assert card["fact"] == deadline
+    assert card["source_url"] == story(1)["source_url"]
+    assert card["document_status"] == "draft"
+    assert digest(client) == edition
+
+
 def test_anxiety_threshold_and_impact(client):
     charged = "Вы не поверите, что произошло"
     neutral = "Открылся новый учебный корпус."
