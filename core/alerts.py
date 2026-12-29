@@ -4,16 +4,36 @@ import json
 import re
 import secrets
 from contextlib import closing
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal, Self
 
 from fastapi import Depends, HTTPException, Request
+from publicsuffixlist import PublicSuffixList
 from pydantic import AwareDatetime, field_validator, model_validator
 
 from core.protection import suspicious
 from core.storage import Storage
 from schemas import Contract, Link, Sentence, ShortText
+
+SUFFIXES = PublicSuffixList(accept_unknown=False, only_icann=True)
+HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}")
+
+
+def publisher(host: str) -> str | None:
+    if not HOST.fullmatch(host) or len(host) > 253:
+        return None
+    return SUFFIXES.privatesuffix(host)
+
+
+def authorized_issuers(config, node_token: str) -> set[str]:
+    token = config.qf_alert_token.get_secret_value()
+    if len(token) < 32 or secrets.compare_digest(token.encode(), node_token.encode()):
+        return set()
+    hosts = {s.strip().lower() for s in config.qf_alert_issuers.split(",") if s.strip()}
+    domains = {publisher(host) for host in hosts}
+    return hosts if None not in domains and len(domains) >= 2 else set()
+
 
 DDL = """
 CREATE TABLE IF NOT EXISTS alerts (
@@ -39,18 +59,15 @@ class AlertProposal(Contract):
 
     @model_validator(mode="after")
     def check(self) -> Self:
-        hosts = []
+        domains = set()
         for url in (self.primary, self.corroboration):
-            if (
-                url.scheme != "https"
-                or url.port != 443
-                or not url.host
-                or not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", url.host)
-            ):
+            domain = publisher(url.host or "")
+            if url.scheme != "https" or url.port != 443 or not domain:
                 raise ValueError("Нужны две публичные HTTPS-ссылки")
-            hosts.append(url.host.removeprefix("www."))
-        if any(a == b or a.endswith("." + b) for a, b in (hosts, hosts[::-1])):
-            raise ValueError("Нужны два независимых источника")
+            domains.add(domain)
+        if len(domains) != 2:
+            raise ValueError("Поддомены одного сайта считаются одним источником")
+        self.expires_at = self.expires_at.astimezone(UTC)
         if any(
             suspicious(s) or re.search(r"(?i)https?://|www\.|[<>]", s)
             for s in (self.fact, self.area)
@@ -125,12 +142,8 @@ def register_alerts(app, authorized, reader, developer):
     def trusted(request: Request):
         config = app.state.config
         token = config.qf_alert_token.get_secret_value()
-        if (
-            len(token) < 32
-            or not secrets.compare_digest(
-                request.headers.get("authorization", "").encode(), f"Bearer {token}".encode()
-            )
-            or secrets.compare_digest(token.encode(), app.state.token.encode())
+        if not authorized_issuers(config, app.state.token) or not secrets.compare_digest(
+            request.headers.get("authorization", "").encode(), f"Bearer {token}".encode()
         ):
             raise HTTPException(403, "Нужна авторизация отдельной службы оповещений")
         return app.state.pipeline
@@ -146,9 +159,7 @@ def register_alerts(app, authorized, reader, developer):
 
     @app.post("/alerts/verified", dependencies=[Depends(trusted)])
     def issue(proposal: AlertProposal):
-        permitted = {
-            s.strip().lower() for s in app.state.config.qf_alert_issuers.split(",") if s.strip()
-        }
+        permitted = authorized_issuers(app.state.config, app.state.token)
         if not {proposal.primary.host, proposal.corroboration.host}.issubset(permitted):
             raise HTTPException(403, "Оба издателя должны быть настроены владельцем")
         return app.state.bell.submit(proposal, app.state.pipeline.clock(), verified=True)

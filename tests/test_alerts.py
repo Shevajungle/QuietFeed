@@ -50,6 +50,9 @@ def test_manual_review_works_during_pause_and_respects_snapshot(client, web, clo
         {"category": "trending"},
         {"corroboration": "http://example.org/a"},
         {"corroboration": "https://notice.example.org/2"},
+        {"corroboration": "https://another.example.org/2"},
+        {"corroboration": "https://public.invalid/2"},
+        {"primary": "https://a.example.co.uk", "corroboration": "https://b.example.co.uk/2"},
         {"primary": "https://example.net"},
         {"expires_at": "2020-01-01T10:00:00Z"},
         {"expires_at": "2026-03-15T10:00:00Z"},
@@ -106,3 +109,28 @@ def test_model_or_ingestor_cannot_send_alert(client):
         == 422
     )
     assert client.get("/alerts").json()["alerts"] == []
+
+
+def test_equivalent_offsets_do_not_republish_cancelled_alert(client, web, clock):
+    proposed = client.post("/alerts", json=message(clock)).json()
+    ack(web)
+    web.delete("/dev/alerts/" + proposed["id"]).raise_for_status()
+    same = message(clock) | {"expires_at": "2026-03-10T09:00:00+03:00"}
+    assert client.post("/alerts", json=same).json() == {
+        "id": proposed["id"],
+        "status": "cancelled",
+    }
+
+
+def test_provider_configuration_is_visible_without_credentials(make_client):
+    token = "provider-key-" * 4
+    for hosts, expected in (
+        ("", False),
+        ("a.example.org,b.example.org", False),
+        ("a.example.net,b.example.org", True),
+    ):
+        ui = make_client(browser=True, qf_alert_token=token, qf_alert_issuers=hosts)
+        result = ui.get("/reader/state")
+        assert result.json()["automatic_alerts"] is expected
+        assert token not in result.text
+        assert "a.example.net" not in result.text

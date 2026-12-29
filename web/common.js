@@ -44,10 +44,15 @@ export const html = (parts,...values) => parts.reduce((s,p,i)=>s+(i?escape(value
 export const hero = (title, subtitle) => html`<section class="hero">
   <div><h1 tabindex="-1">${title}</h1><p>${subtitle}</p></div>
   <img src="/static/landscape.svg" class="view" alt=""></section>`;
-export async function api(path, method='GET', value) {
+export async function api(path, method='GET', value, retry=true) {
   const headers = {'X-QuietFeed':'reader'};
   if(value!==undefined) headers['Content-Type']='application/json';
-  const res=await fetch(path,{method,headers,body:JSON.stringify(value),credentials:'same-origin'});
+  const res=await fetch(path,{method,headers,body:JSON.stringify(value),credentials:'same-origin',
+    signal:AbortSignal.timeout(12000)});
+  if(res.status===401 && retry && method==='GET' && path.startsWith('/reader/')){
+    await api('/reader/session','POST');
+    return api(path,method,value,false);
+  }
   const data=await res.json();
   if(!res.ok){
     let error = data.detail;

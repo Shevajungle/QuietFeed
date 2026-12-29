@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from core import feeds
-from core.alerts import register_alerts
+from core.alerts import authorized_issuers, register_alerts
 from core.contracts import extension_protocol
 from core.engines import SELECTOR, SYSTEM, EngineError
 from core.language import COMMANDS, Program, compile_program, save_plan
@@ -217,6 +217,7 @@ def register(app: FastAPI, authorized):
             "adapters": [h.name for h in p.extensions.handles("source.fetch")],
             "engine": p.analyzer.settings.engine,
             "hooks": bool(p.extensions.hooks),
+            "automatic_alerts": bool(authorized_issuers(app.state.config, app.state.token)),
             "preview": preview(),
             **status(p, prefs),
         }

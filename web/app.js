@@ -1,5 +1,6 @@
 import {api, brand, escape as esc, hero, html, icon, notify, problem} from './common.js';
 import {watchAlerts} from './bell.js';
+import {checkedSize,recipe} from './commands.js';
 
 const root=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
@@ -185,6 +186,14 @@ function rhythm(){
       <p>В режиме цитат модель выбирает предложение, личный профиль остаётся на устройстве.
       Пересказ разрешает передачу профиля настроенному движку. Локальный алгоритм отключает сетевые фильтры и адаптеры.</p>
     </details>
+    <details class="personal" id="bell-info">
+      <summary>${icon('bell',19)}Красный колокольчик <span>${data.automatic_alerts?'Разрешена автоматическая подача':'Ручная проверка'}</span>${icon('down',17)}</summary>
+      <p>Если подтверждена непосредственная угроза, сообщение со ссылками на два источника появится над лентой. Расписание, интересы, лимит карточек и режим тишины его не скроют.</p>
+      <p>${data.automatic_alerts?
+        'Внешней службе разрешено передавать проверенные оповещения. Приложение не отслеживает доступность этой службы.':
+        'Автоматический канал не настроен. Здесь появятся только сообщения, проверенные и опубликованные вручную.'}
+        Колокольчик работает на открытой странице. Сохраняйте доступ к официальным оповещениям.</p>
+    </details>
     <p class="caption">${icon('lock',16)}${engineNote()}</p>`;
 }
 function engineNote(){
@@ -307,14 +316,6 @@ function toggle(array,key){
 }
 function visit(i){step=i;render(true);}
 function edit(i){draft=structuredClone(data.prefs);editing=true;expanded=false;visit(i);}
-function recipe(prefs){
-  return [
-    '/profile '+JSON.stringify(prefs.profile), '/mode '+prefs.mode,
-    '/sources '+JSON.stringify(prefs.sources), '/protect '+prefs.protection,
-    '/focus-list '+JSON.stringify(prefs.focus_topics), '/until '+(prefs.quiet_until||'off'),
-    '/week '+prefs.weekly_day, '/impact '+prefs.min_impact
-  ].join('\n');
-}
 async function save(){
   if(saving)return;
   if(draft.mode==='vacation'&&!draft.focus_topics.length)return notify('Выберите хотя бы одну тему на время отпуска.');
@@ -327,7 +328,7 @@ async function save(){
   saving=true;
   const first=!data.configured;
   try{
-    await api('/reader/commands','POST',{program:recipe(draft),apply:true});
+    await api('/reader/commands','POST',{program:checkedSize(recipe(draft)),apply:true});
     data=await api('/reader/state');draft=structuredClone(data.prefs);
     editing=false;attempted=false;closed=false;
     if(first&&!hasOutput()&&!data.paused&&(activeFeeds().length||data.prefs.sources.length===0)){

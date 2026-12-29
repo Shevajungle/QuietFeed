@@ -18,7 +18,7 @@ jobs:
       - run: python -m ruff format --check .
       - run: python -m pytest -q
       - run: python -m core.language examples/morning.qf
-      - run: node --check web/app.js && node --check web/developer.js && node --check web/bell.js
+      - run: for file in web/*.js; do node --check "$file"; done
       - run: docker compose --profile demo config --quiet
       - run: docker compose run --rm --build demo
       - run: docker compose up -d --wait core

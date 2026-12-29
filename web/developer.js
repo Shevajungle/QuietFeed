@@ -1,11 +1,48 @@
 import {api,escape as esc,hero,html,notify,problem} from './common.js';
 import {alertCard,watchAlerts} from './bell.js';
+import {checkedSize,recipe} from './commands.js';
 
 const byId=id=>document.getElementById(id);
 const root=byId('app');
 const words=id=>byId(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
 const ready=api('/reader/session','POST').then(()=>watchAlerts()).catch(problem);
 const protections={isolated:'выбор предложения',guarded:'пересказ с проверками',local:'только локальные правила'};
+
+function attachFiles(){
+  const editor=byId('code'),upload=byId('file');
+  function load(program){
+    checkedSize(program);
+    if(editor.value.trim()&&!window.confirm('Заменить текст в редакторе? Сохранённые настройки останутся прежними.'))return;
+    editor.value=program;
+    editor.dispatchEvent(new Event('input'));
+    editor.focus();
+    byId('result').textContent='Текст загружен. Сначала проверьте команды. Настройки пока не менялись.';
+  }
+  byId('current').onclick=async()=>{
+    try{
+      const state=await api('/reader/state');
+      const cfg=await api('/dev/config');
+      load(recipe(state.prefs,cfg.options));
+    }catch(error){problem(error);}
+  };
+  byId('open').onclick=()=>upload.click();
+  upload.onchange=async()=>{
+    const file=upload.files[0];
+    if(!file)return;
+    upload.value='';
+    try{
+      if(file.size>65536)throw new Error('Файл больше 64 КиБ.');
+      load(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
+    }catch(error){notify(error instanceof TypeError?'Нужен текстовый файл в UTF-8.':error.message);}
+  };
+  byId('download').onclick=()=>{
+    if(!editor.value.trim())return notify('Сначала введите команды или загрузите свои настройки.');
+    const url=URL.createObjectURL(new Blob([editor.value],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a');
+    a.download='quietfeed.qf';a.href=url;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  };
+}
 
 async function show(){
   const cfg=await api('/dev/config');
@@ -14,10 +51,18 @@ async function show(){
     `<section class="dev-card">
       <h2>Команды ленты</h2>
       <p>Одна команда в строке. Перед применением проверьте, как изменятся настройки.</p>
+      <div class="chips">
+        <button class="soft" id="current">Мои настройки в командах</button>
+        <input hidden type="file" id="file" accept=".qf">
+        <button class="plain" id="open">Открыть .qf</button>
+        <button class="plain" id="download">Скачать .qf</button>
+      </div>
+      <small>В файле могут быть личные сведения, адреса источников и промпт. Проверьте текст перед отправкой другим людям.</small>
       <textarea id="code" rows="5" aria-label="Программа" spellcheck="false" placeholder="/mode minimal&#10;/topic Наука&#10;/protect isolated"></textarea>
       <div class="chips"><button class="outline" id="dry">Проверить</button>
       <button class="primary" id="apply" disabled>Применить</button></div>
-      <output id="result"></output>
+      <output id="result" aria-live="polite"></output>
+      <details id="plan" hidden><summary>Посмотреть результат проверки</summary><pre></pre></details>
       <details><summary>Справочник команд</summary><pre>${Object.entries(cfg.commands).map(([k,v])=>'/'+k+'  '+esc(v)).join('\n')}</pre></details>
       <details><summary>Условные правила · ${cfg.options.rules.length}</summary><pre>${cfg.options.rules.map(r=>'/when '+esc(r.field)+' '+esc(r.op)+' '+esc(JSON.stringify(r.value))+' then '+esc(r.effect)).join('\n')||'Правил пока нет.'}</pre></details>
     </section>
@@ -50,16 +95,23 @@ async function show(){
       notify('Правила сохранены для новых материалов.');
     }catch(error){problem(error);}
   };
-  byId('code').oninput=()=>{byId('apply').disabled=true;byId('result').textContent='';};
+  byId('code').oninput=()=>{
+    byId('apply').disabled=true;byId('result').textContent='';byId('plan').hidden=true;
+    byId('plan').querySelector('pre').textContent='';
+  };
+  attachFiles();
   async function run(apply){
     const program=byId('code').value;
     byId('apply').disabled=true;
     try{
-      const answer=await api('/dev/commands','POST',{program,apply});
+      const answer=await api('/dev/commands','POST',{program:checkedSize(program),apply});
       if(apply){await show();notify('Изменения применены.');return;}
       if(program!==byId('code').value)return;
       const p=answer.preferences;
       byId('result').textContent=`Проверено. Режим — ${p.mode}. Тем — ${p.profile.interests.length}, ссылок — ${p.sources.length}. Обработка — ${protections[p.protection]}.`;
+      if(p.protection==='guarded')byId('result').textContent+=' Сетевой движок сможет получить ваш профиль.';
+      byId('plan').hidden=false;
+      byId('plan').querySelector('pre').textContent=recipe(p,answer.options);
       byId('apply').disabled=false;
     }catch(error){byId('result').textContent=error.message;}
   }

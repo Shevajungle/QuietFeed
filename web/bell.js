@@ -6,7 +6,7 @@ export function alertCard(row){
   return `<section class="alert-item">
     <strong>${categories[row.category]} · ${esc(row.area)}</strong>
     <p>${esc(row.fact)}</p>
-    <small>Действует до ${esc(exp)}${row.confirmed_by==='provider'?' · Подтверждено службой':row.confirmed_by?' · Проверено оператором':''}</small>
+    <small>Действует до ${esc(exp)}${row.confirmed_by==='provider'?' · Подтверждено поставщиком':row.confirmed_by?' · Проверено оператором':''}</small>
     <div class="article-links">
     ${[row.primary,row.corroboration].map(url=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname)}${icon('out',16)}</a>`).join('')}
     </div></section>`;
@@ -26,6 +26,7 @@ export function watchAlerts(){
     const key=active.map(a=>a.id).join('-')+(offline?'offline':'');
     if(key===last)return;
     last=key;
+    panel.classList.toggle('offline',offline&&!active.length);
     panel.innerHTML=active.length?`<div class="wrap"><details open>
       <summary>${icon('bell',22)}Срочные оповещения · ${active.length}${icon('down',16)}</summary>
       ${active.map(alertCard).join('')}</details></div>`:'';
