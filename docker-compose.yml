@@ -1,0 +1,46 @@
+name: quietfeed
+
+x-base: &base
+  image: quietfeed:local
+  build: .
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m,mode=1777
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  core:
+    <<: *base
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - data:/app/data
+      - ${PROFILE_PATH:-./profile.yaml}:/app/profile.yaml:ro
+    environment:
+      UI_LOOPBACK_PROXY: "true"
+      PROTECTION: ${PROTECTION:-isolated}
+      EXTENSIONS_FILE: ${EXTENSIONS_FILE:-}
+      QF_ALERT_TOKEN: ${QF_ALERT_TOKEN:-}
+      QF_ALERT_ISSUERS: ${QF_ALERT_ISSUERS:-}
+      ENGINE: ${ENGINE:-rules}
+      ENGINE_URL: ${ENGINE_URL:-}
+      ENGINE_MODEL: ${ENGINE_MODEL:-}
+      ENGINE_KEY: ${ENGINE_KEY:-}
+      ENGINE_TIMEOUT: ${ENGINE_TIMEOUT:-60}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  demo:
+    <<: *base
+    profiles: [demo]
+    network_mode: none
+    volumes:
+      - ./profile.yaml:/app/profile.yaml:ro
+    healthcheck:
+      disable: true
+    command: ["python", "-m", "examples.demo"]
+
+volumes:
+  data:

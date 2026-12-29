@@ -1,0 +1,1076 @@
+{
+  "Manifest": {
+    "$defs": {
+      "Hook": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "source.fetch",
+              "before_analyze",
+              "after_analyze",
+              "rank"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+            "title": "Url",
+            "type": "string"
+          },
+          "secret_env": {
+            "anyOf": [
+              {
+                "pattern": "^QF_HOOK_[A-Z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Secret Env"
+          }
+        },
+        "required": [
+          "name",
+          "stage",
+          "url"
+        ],
+        "title": "Hook",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "const": "1.0",
+        "title": "Version",
+        "type": "string"
+      },
+      "hooks": {
+        "items": {
+          "$ref": "#/$defs/Hook"
+        },
+        "maxItems": 16,
+        "title": "Hooks",
+        "type": "array"
+      }
+    },
+    "required": [
+      "version",
+      "hooks"
+    ],
+    "title": "Manifest",
+    "type": "object"
+  },
+  "HookRequest": {
+    "$defs": {
+      "Analysis": {
+        "additionalProperties": false,
+        "properties": {
+          "fact": {
+            "maxLength": 320,
+            "minLength": 5,
+            "title": "Fact",
+            "type": "string"
+          },
+          "impact_score": {
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Impact Score",
+            "type": "integer"
+          },
+          "manipulations": {
+            "items": {
+              "enum": [
+                "clickbait",
+                "urgency",
+                "fear",
+                "pressure",
+                "opinion"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Manipulations",
+            "type": "array"
+          },
+          "outside_control": {
+            "maxLength": 320,
+            "minLength": 5,
+            "title": "Outside Control",
+            "type": "string"
+          },
+          "actions": {
+            "items": {
+              "maxLength": 320,
+              "minLength": 5,
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "is_breaking": {
+            "title": "Is Breaking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fact",
+          "impact_score",
+          "manipulations",
+          "outside_control",
+          "actions",
+          "is_breaking"
+        ],
+        "title": "Analysis",
+        "type": "object"
+      },
+      "RawItem": {
+        "additionalProperties": false,
+        "else": {
+          "properties": {
+            "document_status": {
+              "type": "null"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "document"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "properties": {
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "source_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "kind": {
+            "default": "news",
+            "enum": [
+              "news",
+              "document"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "document_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown",
+                  "draft",
+                  "adopted",
+                  "signed",
+                  "published",
+                  "in_force",
+                  "rejected",
+                  "repealed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Status"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published At"
+          },
+          "title": {
+            "maxLength": 1600,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Text",
+            "type": "string"
+          },
+          "is_breaking": {
+            "default": false,
+            "title": "Is Breaking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_url",
+          "title"
+        ],
+        "then": {
+          "properties": {
+            "document_status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "document_status"
+          ]
+        },
+        "title": "RawItem",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+            "title": "Url",
+            "type": "string"
+          },
+          "kind": {
+            "default": "news",
+            "enum": [
+              "news",
+              "document",
+              "service"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "favorite": {
+            "default": false,
+            "title": "Favorite",
+            "type": "boolean"
+          },
+          "adapter": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Adapter"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "Source",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "const": "1.0",
+        "default": "1.0",
+        "title": "Version",
+        "type": "string"
+      },
+      "stage": {
+        "enum": [
+          "source.fetch",
+          "before_analyze",
+          "after_analyze",
+          "rank"
+        ],
+        "title": "Stage",
+        "type": "string"
+      },
+      "source": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Source"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "item": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RawItem"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "analysis": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Analysis"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "stage"
+    ],
+    "title": "HookRequest",
+    "type": "object"
+  },
+  "Source": {
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "maxLength": 100,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "url": {
+        "format": "uri",
+        "maxLength": 2083,
+        "minLength": 1,
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+        "title": "Url",
+        "type": "string"
+      },
+      "kind": {
+        "default": "news",
+        "enum": [
+          "news",
+          "document",
+          "service"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "enabled": {
+        "default": true,
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "favorite": {
+        "default": false,
+        "title": "Favorite",
+        "type": "boolean"
+      },
+      "adapter": {
+        "anyOf": [
+          {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Adapter"
+      }
+    },
+    "required": [
+      "name",
+      "url"
+    ],
+    "title": "Source",
+    "type": "object"
+  },
+  "SourceBatch": {
+    "$defs": {
+      "RawItem": {
+        "additionalProperties": false,
+        "else": {
+          "properties": {
+            "document_status": {
+              "type": "null"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "document"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "properties": {
+          "protocol_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Protocol Version",
+            "type": "string"
+          },
+          "source_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "kind": {
+            "default": "news",
+            "enum": [
+              "news",
+              "document"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "document_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown",
+                  "draft",
+                  "adopted",
+                  "signed",
+                  "published",
+                  "in_force",
+                  "rejected",
+                  "repealed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Status"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published At"
+          },
+          "title": {
+            "maxLength": 1600,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Text",
+            "type": "string"
+          },
+          "is_breaking": {
+            "default": false,
+            "title": "Is Breaking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_url",
+          "title"
+        ],
+        "then": {
+          "properties": {
+            "document_status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "document_status"
+          ]
+        },
+        "title": "RawItem",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/RawItem"
+        },
+        "maxItems": 10,
+        "title": "Items",
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "title": "SourceBatch",
+    "type": "object"
+  },
+  "Decision": {
+    "additionalProperties": false,
+    "properties": {
+      "allow": {
+        "title": "Allow",
+        "type": "boolean"
+      },
+      "manipulations": {
+        "items": {
+          "enum": [
+            "clickbait",
+            "urgency",
+            "fear",
+            "pressure",
+            "opinion"
+          ],
+          "type": "string"
+        },
+        "maxItems": 5,
+        "title": "Manipulations",
+        "type": "array"
+      },
+      "quarantine": {
+        "default": false,
+        "title": "Quarantine",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "allow"
+    ],
+    "title": "Decision",
+    "type": "object"
+  },
+  "Rank": {
+    "additionalProperties": false,
+    "properties": {
+      "weight": {
+        "maximum": 3,
+        "minimum": -3,
+        "title": "Weight",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "weight"
+    ],
+    "title": "Rank",
+    "type": "object"
+  },
+  "Preferences": {
+    "$defs": {
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+            "title": "Url",
+            "type": "string"
+          },
+          "kind": {
+            "default": "news",
+            "enum": [
+              "news",
+              "document",
+              "service"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "favorite": {
+            "default": false,
+            "title": "Favorite",
+            "type": "boolean"
+          },
+          "adapter": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Adapter"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "UserProfile": {
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "evening_hour": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "evening_hour"
+          ]
+        },
+        "properties": {
+          "city": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "profession": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Profession",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Interests",
+            "type": "array"
+          },
+          "anxiety_threshold": {
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Anxiety Threshold",
+            "type": "integer"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "daily_limit": {
+            "default": 5,
+            "maximum": 7,
+            "minimum": 1,
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "evening_hour": {
+            "anyOf": [
+              {
+                "maximum": 23,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evening Hour"
+          }
+        },
+        "required": [
+          "city",
+          "profession",
+          "interests",
+          "anxiety_threshold"
+        ],
+        "then": {
+          "properties": {
+            "daily_limit": {
+              "minimum": 2
+            }
+          }
+        },
+        "title": "UserProfile",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "profile": {
+        "$ref": "#/$defs/UserProfile"
+      },
+      "sources": {
+        "items": {
+          "$ref": "#/$defs/Source"
+        },
+        "maxItems": 30,
+        "title": "Sources",
+        "type": "array"
+      },
+      "mode": {
+        "default": "daily",
+        "enum": [
+          "daily",
+          "minimal",
+          "vacation",
+          "focus",
+          "family",
+          "weekly",
+          "quiet",
+          "custom"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "protection": {
+        "default": "isolated",
+        "enum": [
+          "isolated",
+          "guarded",
+          "local"
+        ],
+        "title": "Protection",
+        "type": "string"
+      },
+      "min_impact": {
+        "default": 0,
+        "maximum": 10,
+        "minimum": 0,
+        "title": "Min Impact",
+        "type": "integer"
+      },
+      "focus_topics": {
+        "items": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 30,
+        "title": "Focus Topics",
+        "type": "array"
+      },
+      "weekly_day": {
+        "default": 6,
+        "maximum": 6,
+        "minimum": 0,
+        "title": "Weekly Day",
+        "type": "integer"
+      },
+      "quiet_until": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Quiet Until"
+      }
+    },
+    "required": [
+      "profile"
+    ],
+    "title": "Preferences",
+    "type": "object"
+  },
+  "DeveloperOptions": {
+    "$defs": {
+      "Condition": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "enum": [
+              "title",
+              "text",
+              "host",
+              "kind",
+              "status",
+              "score",
+              "flag"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "contains",
+              "equals",
+              "at_least",
+              "below"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "drop",
+              "quarantine",
+              "boost"
+            ],
+            "title": "Effect",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "op",
+          "value",
+          "effect"
+        ],
+        "title": "Condition",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "prompt": {
+        "default": "",
+        "maxLength": 6000,
+        "title": "Prompt",
+        "type": "string"
+      },
+      "blocked": {
+        "items": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 40,
+        "title": "Blocked",
+        "type": "array"
+      },
+      "boost": {
+        "items": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 40,
+        "title": "Boost",
+        "type": "array"
+      },
+      "rules": {
+        "items": {
+          "$ref": "#/$defs/Condition"
+        },
+        "maxItems": 50,
+        "title": "Rules",
+        "type": "array"
+      }
+    },
+    "title": "DeveloperOptions",
+    "type": "object"
+  },
+  "Program": {
+    "additionalProperties": false,
+    "properties": {
+      "program": {
+        "maxLength": 60000,
+        "minLength": 1,
+        "title": "Program",
+        "type": "string"
+      },
+      "apply": {
+        "default": false,
+        "title": "Apply",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "program"
+    ],
+    "title": "Program",
+    "type": "object"
+  },
+  "AlertProposal": {
+    "additionalProperties": false,
+    "properties": {
+      "category": {
+        "enum": [
+          "fire",
+          "disaster",
+          "evacuation",
+          "public_danger"
+        ],
+        "title": "Category",
+        "type": "string"
+      },
+      "area": {
+        "maxLength": 100,
+        "minLength": 1,
+        "title": "Area",
+        "type": "string"
+      },
+      "fact": {
+        "maxLength": 320,
+        "minLength": 5,
+        "title": "Fact",
+        "type": "string"
+      },
+      "primary": {
+        "format": "uri",
+        "maxLength": 2083,
+        "minLength": 1,
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+        "title": "Primary",
+        "type": "string"
+      },
+      "corroboration": {
+        "format": "uri",
+        "maxLength": 2083,
+        "minLength": 1,
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+        "title": "Corroboration",
+        "type": "string"
+      },
+      "expires_at": {
+        "format": "date-time",
+        "title": "Expires At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "category",
+      "area",
+      "fact",
+      "primary",
+      "corroboration",
+      "expires_at"
+    ],
+    "title": "AlertProposal",
+    "type": "object"
+  },
+  "Verification": {
+    "additionalProperties": false,
+    "properties": {
+      "checked_both_sources": {
+        "title": "Checked Both Sources",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "checked_both_sources"
+    ],
+    "title": "Verification",
+    "type": "object"
+  },
+  "Choice": {
+    "additionalProperties": false,
+    "properties": {
+      "index": {
+        "anyOf": [
+          {
+            "maximum": 31,
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Index"
+      },
+      "manipulations": {
+        "items": {
+          "enum": [
+            "clickbait",
+            "urgency",
+            "fear",
+            "pressure",
+            "opinion"
+          ],
+          "type": "string"
+        },
+        "maxItems": 5,
+        "title": "Manipulations",
+        "type": "array"
+      },
+      "is_breaking": {
+        "title": "Is Breaking",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "index",
+      "manipulations",
+      "is_breaking"
+    ],
+    "title": "Choice",
+    "type": "object"
+  }
+}

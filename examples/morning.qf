@@ -1,0 +1,12 @@
+# Небольшой выпуск по будням и выходным
+/mode minimal
+/limit 3
+/topics ["Наука", "Городской транспорт", "Культура"]
+/focus-list []
+/source https://nplus1.ru/rss N + 1
+/favorite https://nplus1.ru/rss
+/service https://www.gosuslugi.ru/ Госуслуги
+/protect isolated
+/boost исследование
+/when title contains "предварительные данные" then quarantine
+/prompt Сохраняй указания на предварительный характер результатов исследований.

@@ -1,0 +1,34 @@
+"""Экспорт публичного контракта расширений. python -m core.contracts"""
+
+import json
+from pathlib import Path
+
+from core.alerts import AlertProposal, Verification
+from core.engines import Choice
+from core.extensions import Decision, HookRequest, Manifest, Rank, SourceBatch
+from core.language import Program
+from core.preferences import DeveloperOptions, Preferences, Source
+
+
+def extension_protocol():
+    models = (
+        Manifest,
+        HookRequest,
+        Source,
+        SourceBatch,
+        Decision,
+        Rank,
+        Preferences,
+        DeveloperOptions,
+        Program,
+        AlertProposal,
+        Verification,
+        Choice,
+    )
+    return {model.__name__: model.model_json_schema() for model in models}
+
+
+if __name__ == "__main__":
+    Path("extensions.schema.json").write_text(
+        json.dumps(extension_protocol(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )

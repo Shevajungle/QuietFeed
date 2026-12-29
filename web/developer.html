@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Для разработчиков · Тихая лента</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/developer.js"></script>
+</head>
+<body>
+  <aside id="alerts" aria-live="assertive" aria-label="Срочные оповещения"></aside>
+  <header><div class="wrap top">
+    <a class="brand" href="/"><img src="/static/mark.svg" width="40" height="38" alt="">Тихая лента</a>
+    <a class="outline" href="/">К чтению</a>
+  </div></header>
+  <main class="wrap dev" id="app">
+    <section class="hero">
+      <div><h1>Для разработчиков</h1>
+        <p>Здесь меняются правила отбора, инструкции для модели и работа с оповещениями.</p>
+      </div>
+      <img class="view" src="/static/landscape.svg" alt="">
+    </section>
+    <section class="dev-card">
+      <h2>Продолжить?</h2>
+      <p>Если вы не знакомы с этими настройками, лучше оставьте их как есть. Ошибка может скрыть важное сообщение или изменить обработку ваших данных.</p>
+      <div class="chips">
+        <a class="primary" href="/">Вернуться</a>
+        <button class="outline" id="continue">Понимаю, продолжить</button>
+      </div>
+    </section>
+  </main>
+  <div class="notice" role="status" id="notice" hidden></div>
+</body>
+</html>

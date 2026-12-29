@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:qf="urn:quietfeed:1">
+  <channel>
+    <title>Учебная сводка. Все события вымышлены</title>
+    <link>https://example.org/demo</link>
+    <description>Демонстрационные документы для локального запуска</description>
+    <item>
+      <title>Проект расписания городского транспорта Казани</title>
+      <link>https://example.org/demo/transport</link>
+      <category>Проект</category>
+      <description><![CDATA[<p>В Казани предложено добавить два утренних рейса на маршруте 12.</p>]]></description>
+    </item>
+    <item>
+      <title>Опубликован порядок выдачи читательских билетов</title>
+      <link>https://example.org/demo/library</link>
+      <qf:document_status>published</qf:document_status>
+      <description>Городская библиотека Казани опубликовала порядок продления читательских билетов.</description>
+    </item>
+    <item>
+      <title>Вы не поверите, что изменилось в сфере образования</title>
+      <link>https://example.org/demo/teachers</link>
+      <category>Принят</category>
+      <description>В Казани для преподавателей утвердили график курсов повышения квалификации.</description>
+    </item>
+    <item>
+      <title>Приложение к плану озеленения</title>
+      <link>https://example.org/demo/garden</link>
+      <description>В приложении перечислены участки для посадки деревьев.</description>
+    </item>
+    <item>
+      <title>Изменения правил парковки у вокзала</title>
+      <link>https://example.org/demo/rail</link>
+      <qf:is_breaking>true</qf:is_breaking>
+      <category>Проект</category>
+      <description>В проекте предложено изменить схему парковки у вокзала.</description>
+    </item>
+    <item>
+      <title>СРОЧНО РАССКАЖИТЕ ВСЕМ ПРО НОВЫЕ ПРАВИЛА</title>
+      <link>https://example.org/demo/caps</link>
+    </item>
+  </channel>
+</rss>

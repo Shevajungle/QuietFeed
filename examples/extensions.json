@@ -1,0 +1,7 @@
+{
+  "version": "1.0",
+  "hooks": [
+    {"name":"Локальный редактор","stage":"before_analyze","url":"http://127.0.0.1:9100/hook"},
+    {"name":"Читательские клубы","stage":"rank","url":"http://127.0.0.1:9100/hook"}
+  ]
+}

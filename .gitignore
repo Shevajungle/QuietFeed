@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.local/
+data/
+.env
+profile.local.yaml
+*.sqlite3*
+*.zip
+.DS_Store
