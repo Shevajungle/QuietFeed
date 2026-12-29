@@ -1,149 +1,157 @@
-# Тихая лента · QuietFeed
+# QuietFeed
 
-**Личная газета, которую можно дочитать.** Один или два выпуска в день, по умолчанию пять карточек, максимум семь суммарно. В каждой — короткий факт, личное влияние, границы контроля, возможный шаг и ссылка на источник.
+[English](README.md) · [Русский](README.ru.md)
 
-[Манифест](MANIFESTO.md) · [Язык информационной чистоты](LANGUAGE.md) · [Плагины и оповещения](EXTENSIONS.md) · [Протокол](PROTOCOL.md) · [Лицензия MIT](LICENSE)
+**A personal newspaper you can finish.**
 
-Один человек запускает свой узел на FastAPI и SQLite. Общего сервера и регистрации нет. Владелец выбирает источники, фильтр и клиент. Независимые узлы используют один открытый протокол. Автоматического обмена данными между узлами в MVP нет.
+QuietFeed is an open-source, self-hosted **information-hygiene language and reference news reader**. Instead of an endless feed, it offers one or two finite editions a day: five cards by default, at most seven in total. The goal is to help readers understand what matters and get back to their day—not to maximise the time they spend reading.
 
-## Как начать читать
+**[How to run](#try-it) · [For developers](#build-your-own-client-or-filter) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)**
 
-**Windows.** Распакуйте архив целиком и дважды нажмите «Открыть ленту.cmd». Нужен Python 3.12 или новее. При первом запуске устанавливаются зависимости в локальное окружение. Держите окно запуска открытым во время чтения. На macOS и Linux запустите `python3 launch.py`.
+## The difference
 
-**Docker.** Выполните `docker compose up -d --build --wait core` и откройте [Тихую ленту](http://127.0.0.1:8000/). Храните приложение на личной машине. Доступ к локальному браузеру даёт доступ к настройкам без пароля.
+A card gives you a concise fact, an estimated personal relevance score, what is outside your control, a possible next step, and a link to its source. Legal documents include their reported status; publication alone does not mean a law is in force. The local rules are heuristics, not an independent fact-checker.
 
-1. Выберите интересы. Можно добавить свои темы, город и профессию. «Пример выпуска» показывает вымышленные материалы и не тратит дневной лимит.
-2. Отметьте источники. Звезда повышает приоритет. Добавьте RSS, Atom, JSON Feed или страницу со ссылкой на ленту. Сервисы открываются по нажатию как закладки. Приложение не читает содержимое личных кабинетов.
-3. Выберите режим. Нажмите «Собрать выпуск». После чтения закройте его. В следующий период новый выпуск можно собрать одной кнопкой.
+> **Illustrative card — synthetic data, not current news:** A proposal would add two morning bus services on route 12 in Kazan.
+>
+> Personal relevance: 7/10 · document status: draft  
+> Outside your control: the final wording of the proposal.  
+> Possible next step: compare the proposed timetable with your commute.
 
-| Режим | Правило |
-|---|---|
-| Обычный | Один или два выпуска, суммарно до семи карточек |
-| Минимализм | Один выпуск до трёх карточек |
-| Отпуск | До двух карточек по выбранным темам |
-| Работа | Профессия или выбранные рабочие темы |
-| Семейный | Образование, семья, город и здоровье |
-| Раз в неделю | Один выпуск в выбранный день. Для новых обычных кандидатов очередь хранится семь суток |
-| Тишина | Пауза до выбранной даты или ручной смены режима |
-| Свой режим | Порог влияния, объём и время второго выпуска |
+- **A fixed end:** the first read freezes that edition; refreshes do not reveal more stories. A separate evening edition can use the remaining daily budget.
+- **Your sources and rules:** choose topics and public feeds, set limits, or pause reading entirely. Your settings and history are stored in SQLite on your own node.
+- **Extensible:** a small, deliberately constrained policy language (`.qf`), REST/JSON contracts, and HTTP hooks let developers create different readers, source adapters and filters.
+- **Local by default:** the built-in rules do not require a model, API keys or a GPU. Optional Ollama, OpenAI-compatible and external engines can be configured explicitly.
+- **Separate emergency channel:** a red bell can surface an active, reviewed immediate threat outside the normal edition budget and schedule. It requires manual checks or an explicitly configured trusted service; no emergency provider is supplied.
 
-Настройки сохраняются в SQLite. При повторном запуске они имеют приоритет над исходным `profile.yaml`. Изменения не пополняют уже прочитанный выпуск. По умолчанию фильтр работает локально, без модели.
+## Try it
 
-**Красный колокольчик** показывает подтверждённую непосредственную угрозу отдельно от карточек, даже в режиме тишины. Открытая страница запрашивает канал каждые 15 секунд и при возвращении во вкладку. Для работы нужен подключённый поставщик или оператор проверки. Из коробки экстренные службы не подключены. Доставки на закрытое устройство нет. Официальные каналы экстренной связи остаются необходимыми.
+### Windows, macOS or Linux
 
-## Как устроен проект
-
-Язык информационной чистоты описывает отбор и правила выпуска. [Веб-приложение](web/app.js) переводит выбор читателя в такие же команды, какие можно записать в [программе .qf](examples/morning.qf). Авторы других клиентов могут использовать [JSON-схемы расширений](extensions.schema.json). Редактор команд и системного промпта расположен в [разделе разработчика](http://127.0.0.1:8000/developer) за предупреждением.
-
-## Проверить оба плагина без настройки
-
-Понадобится Docker с Compose v2 или новее в режиме Linux-контейнеров. В каталоге с `docker-compose.yml` выполните одну команду.
+Clone or download the **whole** repository:
 
 ```sh
-docker compose run --rm --build demo
+git clone https://github.com/Shevajungle/QuietFeed.git
+cd QuietFeed
 ```
 
-Первичная сборка загружает базовый образ и пакеты. Затем демонстрация работает без внешней сети, ключей и GPU. Она запускает API во временном каталоге, передаёт шесть вымышленных записей из [учебной сводки](examples/bulletin.xml) и печатает четыре карточки. Одна запись остаётся в карантине, одну отсекает фильтр капслока. Демо проверяет повторное чтение и завершается. Ваш личный выпуск остаётся свободным.
+Install Python **3.12 or later**, then:
 
-> **В Казани предложено добавить два утренних рейса на маршруте 12.**
->
-> Личное влияние 7/10 · Документ — проект  
-> Вне вашего контроля — окончательная редакция проекта.  
-> Сейчас можно найти в проекте свой маршрут и сравнить время рейсов с планом поездки.
+- Windows: double-click `Открыть ленту.cmd` in the project folder.
+- macOS/Linux: run `python3 launch.py`.
 
-## Ручное управление через терминал
+The launcher creates a virtual environment and installs the dependencies if needed. The first run may require internet access; keep the launcher running. The app opens at [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
-1. [profile.yaml](profile.yaml) содержит вымышленные данные и входит в публичный образ. Для личного профиля скопируйте его в `profile.local.yaml`, отредактируйте копию и создайте `.env` со строкой `PROFILE_PATH=./profile.local.yaml`. Оба личных файла исключены из Git и контекста сборки.
-2. Запустите сервис. Порт опубликован только на `127.0.0.1`. Для данных используется отдельный том.
+### Docker
+
+Use Docker with Compose v2 and Linux containers. In the repository root:
 
 ```sh
 docker compose up -d --build --wait core
 ```
 
-3. Импортируйте материалы. В примере берём до пяти записей из [официальной ленты проектов нормативных актов Банка России](https://www.cbr.ru/project_na/). Для предварительного просмотра добавьте к команде `--dry-run`.
+Open [the reader](http://127.0.0.1:8000/). Stop it without deleting the data:
 
 ```sh
-docker compose exec -T core python plugins/ingestors/rss_laws_parser.py https://www.cbr.ru/rss/project --limit 5
+docker compose down
 ```
 
-4. Прочитайте газету один раз.
+### What you'll see
+
+The reader UI is currently Russian-language; English localisation is a useful first contribution.
+
+1. Select interests, optionally your city and profession, and public feeds.
+2. Choose a reading mode: daily, minimal, vacation, focus, family, weekly, quiet or custom.
+3. Select **«Собрать выпуск»** (Collect edition). Read it and close the app.
+
+Use **«Пример выпуска»** (Sample edition) to see clearly labelled fictional cards without consuming a real edition. Sources can use RSS, Atom, JSON Feed, or an HTML page advertising a feed. Service links are bookmarks, not login or account integrations.
+
+Collection is currently triggered by the reader or an external scheduler; it isn't a built-in continuous background news service. Closed-device push notifications are not implemented.
+
+### Try the two example plugins without touching your personal edition
+
+From the repository root:
 
 ```sh
-docker compose exec -T core python plugins/renderers/cli_viewer.py
+docker compose run --rm --build demo
 ```
 
-**Сначала импорт, затем чтение.** Первый `GET /digest` фиксирует выпуск целиком, даже пустой. Перезапуск сервера и новые импорты не меняют прочитанный выпуск. Для проверки доступности используйте [health](http://127.0.0.1:8000/health). Описание методов доступно в [Swagger UI](http://127.0.0.1:8000/docs).
+The initial image build downloads dependencies. The demo itself then runs without external networking, API keys or a GPU. It uses six synthetic items from [examples/bulletin.xml](examples/bulletin.xml), emits four cards, quarantines one and rejects one. Its temporary database is separate from your own edition.
 
-Парсер работает по запросу. Для ежедневного использования поставьте команду импорта в cron или Планировщик заданий перед чтением. Для обычной RSS- или Atom-ленты добавьте `--kind news`. Другой проверенный пример — [официальные публикации нормативных актов](https://www.cbr.ru/analytics/na_vr/).
+## The information-hygiene language
+
+The reader is one implementation of the language, not the language itself. Here's an example policy (save as `.qf`):
+
+```text
+/mode minimal
+/limit 3
+/topic Science
+/topic Urban transport
+/protect isolated
+/when status equals draft then quarantine
+/when title contains "sponsored content" then drop
+/when score at_least 7 then boost
+```
+
+In the local browser, open [the developer console](http://127.0.0.1:8000/developer) and acknowledge its warning. Paste a policy and choose **«Проверить»** (Check) to preview; **«Применить»** (Apply) saves it. It is also possible to validate a policy using the CLI:
 
 ```sh
-docker compose exec -T core python plugins/ingestors/rss_laws_parser.py https://www.cbr.ru/rss/navr --limit 5
+python -m core.language examples/morning.qf
 ```
 
-В этих двух реестрах контекст ленты задаёт `draft` и `published` соответственно. Плагин сохраняет якоря отдельных проектов. Для общего RSS он ищет явный статус или категорию, при неопределённости ставит `unknown`. Публикация сама по себе не даёт статуса `in_force`. Плагин читает XML до 2 МиБ и не скачивает вложенные PDF. Для длинного заголовка опубликованного акта может остаться только сообщение о публикации с реквизитами.
+Run it in the same activated environment and data directory as the node. To apply instead of previewing, append `--apply`. The interpreter validates the entire program before saving it atomically, and cannot change an already published edition. Rules cannot raise the daily budget above seven, remove quarantine, execute arbitrary code or publish emergency alerts.
 
-Остановить узел с сохранением данных можно командой `docker compose down`. После изменения профиля или `.env` выполните `docker compose up -d --force-recreate --wait core`.
+See [LANGUAGE.md](LANGUAGE.md) for the current grammar (in Russian).
 
-## Что определяет состав выпуска
+## Build your own client or filter
 
-| Параметр | Как используется |
+QuietFeed runs one owner-controlled node (FastAPI + Pydantic + SQLite). There is no shared server or registration, and nodes do not yet federate automatically. Clients can use any language that speaks the JSON/REST contracts.
+
+| Interface | Purpose |
 | --- | --- |
-| `city`, `profession`, `interests` | Учитываются локально. В режиме свободного пересказа их видит выбранный сетевой движок |
-| `anxiety_threshold` | Минимальное влияние 0–10 для материала с сигналами давления. Более высокий порог сильнее ограничивает такие материалы |
-| `timezone` | Граница календарных суток, например `Europe/Moscow` |
-| `daily_limit` | От 1 до 7 карточек за сутки, по умолчанию 5 |
-| `evening_hour` | `null` для одного выпуска. Час 1–23 включает второй выпуск, для этого нужен лимит от 2 |
+| `POST /ingest` | Submit a source item to the normal pipeline |
+| `GET /digest/status` | Check readiness without freezing an edition |
+| `GET /digest` | Get a finite edition; the first read freezes it, even if empty |
+| `GET /protocol` | Base JSON schemas |
+| `GET /extensions/protocol` | Extension schemas |
+| `POST /sources/sync` | Start collecting chosen feeds without opening an edition |
+| `GET /events?after=0` | Poll the bounded, sequenced event log |
+| `POST /cortisol` | Small headline-filter regression benchmark; not a medical measure |
 
-При лимите 5 и `evening_hour: 18` утром доступно до трёх карточек. С 18 часов доступны оставшиеся места. Если утром вы ничего не открывали, вечером можно получить до пяти карточек. Состав и расписание первого выпуска фиксируются в SQLite. Утренняя карточка повторно в вечерний выпуск не попадёт.
+The HTTP hook stages are `source.fetch`, `before_analyze`, `after_analyze` and `rank`. A separate process receives the appropriate typed message and returns a bounded result. The core does not execute plugin code supplied by articles. The example [hook service](examples/hook_service.py) uses the manifest [examples/extensions.json](examples/extensions.json).
 
-### Три ступени
+For the complete contracts and running examples, see [PROTOCOL.md](PROTOCOL.md), [EXTENSIONS.md](EXTENSIONS.md), and the exported [protocol.json](protocol.json) / [extensions.schema.json](extensions.schema.json). Runtime documentation is also available on [Swagger UI](http://127.0.0.1:8000/docs).
 
-1. **Предварительная проверка.** Спам, капслок и повторы отсеиваются до вызова модели. На 30 дней сохраняются отпечатки адреса и заголовка. Новый статус документа считается отдельным событием.
-2. **Обработка.** Локальный фильтр выбирает предложение и предлагает действие. Базовый балл 1, совпадение города и профессии даёт по 3, интереса — 2, документ добавляет 1. В режиме свободного пересказа оценку 0–10 выставляет движок. Для документа допускается только предложение из присланного материала.
-3. **Карантин и выпуск.** Срочность переводит прошедшую отбор карточку в карантин на 48 часов. Для обычных публикаций учитываются влияние, близость тем, избранные источники, расширения и время приёма. Снимок и отметки о выдаче записываются одной транзакцией. Обычная очередь хранится 48 часов, в недельном режиме — семь суток.
+### Optional analysis engines
 
-### Как подтвердить срочную новость
+The default is `ENGINE=rules`. Docker Compose reads environment variables from `.env`; use [.env.example](.env.example). When running natively, set variables in your shell.
 
-На машине оператора выведите список, откройте первоисточник и сверьте сообщение с подтверждающим документом. Лишь после проверки подставьте идентификатор и действительную HTTPS-ссылку вместо примера.
+| Engine | What to set |
+| --- | --- |
+| `rules` | No API needed |
+| `ollama` | `ENGINE_URL`, e.g. `http://host.docker.internal:11434/api/chat` in Docker; `ENGINE_MODEL` |
+| `openai` | OpenAI-compatible Chat Completions URL, `ENGINE_MODEL`, `ENGINE_KEY` if needed |
+| `external` | Full POST URL for your `EngineRequest` → `EngineResult` implementation, optional key |
+
+The default `isolated` setting gives OpenAI/Ollama a set of candidate source sentences, without the profile; selection is checked against the source and scoring/actions are generated locally. A configured external engine receives the source item and a de-identified profile. `guarded` permits sending the full item and text profile to the chosen engine for free-form summarisation. `local` disables network engines and HTTP hooks; chosen public feeds can still be fetched. Always check the implications before connecting a remote provider. Models can be wrong.
+
+### Emergency alerts and safety
+
+A normal article or AI model cannot directly publish a red-bell alert. A proposal must be reviewed manually against two independent sources, or accepted from a separately authenticated configured provider with allowed domains. Alerts have an area, category, two HTTPS references, an expiration and revocation path. The current reader polls active alerts while its page is open (every 15 seconds and on return). It does not notify a closed device.
+
+**This is not an official emergency-warning system.** Two URLs do not establish truth; the operator or provider is responsible for confirmation, geographic filtering and cancellation. Continue to rely on official alerts from your local emergency services.
+
+The prototype binds its port to loopback and trusts the owner of the local browser. Do not expose it directly to the Internet or share the node key, database, private profile or `.env`. It is not a hardened public multi-tenant service. Filtering can miss context or discard useful facts; important decisions require reading the source.
+
+## Develop and test
+
+Python 3.12+ from the root:
 
 ```sh
-docker compose exec -T core python -m core.review list
-docker compose exec -T core python -m core.review confirm ITEM_ID https://example.org/confirmation
+python -m venv .venv
 ```
 
-Команда записывает решение человека и ссылку для будущего выпуска. Автоматической проверки истинности нет. Без подтверждения материал не попадёт в газету.
-
-## Заменить фильтр
-
-По умолчанию `ENGINE=rules`. Шаблон для Compose находится в [.env.example](.env.example). Выберите режим в `.env` и пересоздайте сервис. В настройках «Защита и фильтрация» можно изменить границы обработки.
-
-- `isolated` по умолчанию. OpenAI и Ollama получают массив предложений без профиля и выбирают индекс. Внешний движок получает `RawItem` с обезличенным профилем. Итоговый текст проверяется по источнику, действия и оценка формируются локально.
-- `guarded` разрешает свободный пересказ и передачу **полного материала и текстового профиля** настроенному движку. Системное сообщение отделено от входного JSON.
-- `local` отключает сетевые движки и HTTP-расширения. Выбранные открытые ленты по-прежнему загружаются.
-
-| `ENGINE` | `ENGINE_URL` | Дополнительные параметры |
-| --- | --- | --- |
-| `rules` | Отсутствует | Нет |
-| `ollama` | `http://host.docker.internal:11434/api/chat` | `ENGINE_MODEL` с именем установленной локальной модели |
-| `openai` | `https://api.openai.com/v1/chat/completions` или совместимый полный URL | `ENGINE_MODEL` и при необходимости `ENGINE_KEY` |
-| `external` | Ваш полный URL для POST, например `http://host.docker.internal:9000/analyze` | `EngineRequest` → `EngineResult`, опциональный `ENGINE_KEY` |
-
-Для локальной [Ollama с JSON Schema](https://docs.ollama.com/capabilities/structured-outputs) установите модель, например `ollama pull qwen2.5:7b`, и укажите `ENGINE_MODEL=qwen2.5:7b`. Сервис должен быть доступен из контейнера. Если Ollama слушает только loopback хоста, можно запустить ядро на том же хосте с `ENGINE_URL=http://127.0.0.1:11434/api/chat`.
-
-Для [Chat Completions](https://developers.openai.com/api/reference/resources/chat) нужен движок с режимом `response_format={"type":"json_object"}`. Системный промпт и оба адаптера расположены в [core/engines.py](core/engines.py). При ошибке модели ядро возвращает HTTP 502. Оно не переключает поставщика и не публикует исходную новость.
-
-Проверяйте новый фильтр через `POST /cortisol?scope=engine`. [Инструкция для авторов плагинов](PROTOCOL.md) содержит примеры для PowerShell и Bash, схему метрики и контракт каждого сообщения.
-
-## Границы MVP
-
-- Это персональный узел. Все доверенные клиенты с ключом видят выпуск, могут отправлять материалы и запускать сетевые тесты. Не публикуйте ключ, базу, `.env` или личный профиль. Не открывайте порт в интернет без отдельного защищённого доступа.
-- Локальные правила эвристические. Они могут пропустить скрытую оценку и потерять часть контекста. Модели могут ошибаться даже при валидном JSON. Если решение важно, сверьтесь с первоисточником.
-- В БД остаются обработанные карточки и недавние снимки выпусков. Текст факта может дословно совпадать с частью источника. Удаление строк при ротации не является гарантией физического стирания данных.
-- Сбор запускается читателем либо из внешнего расписания через `POST /sources/sync`. Процесс ядра не загружает исполняемый код плагинов.
-
-## Запуск без Docker
-
-Нужен Python 3.12. Из корня проекта создайте окружение командой `python -m venv .venv`. В PowerShell активируйте его через `.\.venv\Scripts\Activate.ps1`, в Bash через `source .venv/bin/activate`.
+Activate on PowerShell with `.\.venv\Scripts\Activate.ps1`, or on Bash with `source .venv/bin/activate`, then:
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -154,51 +162,12 @@ python -m ruff format --check .
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-На хосте задавайте переменные окружения непосредственно в оболочке. Файл `.env` в этом проекте читает Compose. После запуска API во втором терминале с тем же окружением можно вызвать плагины без префикса `docker compose exec -T core`. Для обычной работы без тестов достаточно `requirements.txt`.
+The 0.2 source passed 105 automated tests in the development environment. The Docker Compose configuration has been checked; a full Docker runtime test has not yet been verified on the development machine.
 
-## Структура репозитория
+## Contribute
 
-```text
-.
-├── README.md · MANIFESTO.md · PROTOCOL.md · LICENSE
-├── main.py · launch.py · Открыть ленту.cmd
-├── LANGUAGE.md · EXTENSIONS.md · extensions.schema.json
-├── web/                     браузерный клиент и консоль команд
-├── schemas.py · protocol.json
-├── profile.yaml · .env.example
-├── core/
-│   ├── __init__.py
-│   ├── config.py            окружение, YAML и ключ узла
-│   ├── language.py          интерпретатор .qf
-│   ├── reader.py            сеанс, мастер и сбор выпуска
-│   ├── preferences.py       режимы, интересы и ссылки
-│   ├── protection.py        проверка входа и ответа
-│   ├── alerts.py            независимые оповещения
-│   ├── extensions.py        HTTP-расширения
-│   ├── contracts.py         экспорт схем расширений
-│   ├── feeds.py             RSS, Atom, JSON Feed
-│   ├── pipeline.py          отбор и обязательные проверки
-│   ├── rules.py             локальный фильтр и оценка влияния
-│   ├── engines.py           три сетевых адаптера
-│   ├── storage.py           SQLite и конечные выпуски
-│   ├── benchmark.py         12 контрольных заголовков
-│   └── review.py            ручная проверка
-├── plugins/
-│   ├── ingestors/rss_laws_parser.py
-│   └── renderers/cli_viewer.py
-├── examples/
-│   ├── bulletin.xml
-│   ├── morning.qf
-│   ├── extensions.json · hook_service.py
-│   └── demo.py
-├── tests/
-├── requirements.txt · requirements-dev.txt · pyproject.toml
-├── Dockerfile · docker-compose.yml · .dockerignore · .gitignore
-└── .github/workflows/ci.yml
-```
+This is an early prototype; we are looking for people who care about attention, accurate sources, privacy and open standards. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and see [the manifesto](MANIFESTO.md) (Russian). In particular, we welcome English UI translations, high-quality public feed adapters, and reproducible tests for harmful false positives and false negatives.
 
-## Участие
+The concept and direction are human-led. The initial prototype and documentation were created with substantial AI assistance; AI-generated code still needs ordinary human review, tests and security scrutiny. Contributions should disclose substantial AI assistance where it affects review.
 
-Начните с пары примеров, которые текущий фильтр различает плохо. Один должен пройти в выпуск, второй — остаться за его пределами. Добавьте тест, объясните возможную ошибку и проверьте, что конвейер сохраняет дневной лимит. При изменении контракта обновите экспорт командой `python schemas.py` и приложите пример обмена сообщениями.
-
-[MIT](LICENSE) · У газеты есть последняя страница.
+[MIT](LICENSE) · Built for a newspaper with a last page.
