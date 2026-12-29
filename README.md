@@ -8,6 +8,12 @@ QuietFeed is an open-source, self-hosted **information-hygiene language and refe
 
 **[How to run](#try-it) · [For developers](#build-your-own-client-or-filter) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)**
 
+## A look at the prototype
+
+![QuietFeed onboarding in Russian](quietfeed-onboarding.jpg)
+
+[View a finite sample edition](quietfeed-finite-edition.jpg) · [See the .qf rule editor](quietfeed-language-preview.jpg). The screenshots are from the actual v0.2.0 interface using **fictional example data**, not current news. Interface localization is currently Russian.
+
 ## The difference
 
 A card gives you a concise fact, an estimated personal relevance score, what is outside your control, a possible next step, and a link to its source. Legal documents include their reported status; publication alone does not mean a law is in force. The local rules are heuristics, not an independent fact-checker.
