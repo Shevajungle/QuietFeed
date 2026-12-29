@@ -7,6 +7,7 @@ from core.alerts import AlertProposal, Verification
 from core.decisions import DecisionWindow, Explanation, Lookup
 from core.engines import Choice
 from core.extensions import Decision, HookRequest, Manifest, Rank, SourceBatch
+from core.lab import LabResult, LabSettings
 from core.language import Program
 from core.library import (
     ApplyProgram,
@@ -31,6 +32,8 @@ def extension_protocol():
         Preferences,
         DeveloperOptions,
         Program,
+        LabSettings,
+        LabResult,
         ProgramText,
         NamedProgram,
         ApplyProgram,

@@ -614,6 +614,53 @@
   },
   "Preferences": {
     "$defs": {
+      "LabSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "importance": {
+            "default": 0.32,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          },
+          "urgent": {
+            "default": 0.49,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Urgent",
+            "type": "number"
+          },
+          "framing": {
+            "default": 0.35,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Framing",
+            "type": "number"
+          },
+          "attributed": {
+            "default": 0.42,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attributed",
+            "type": "number"
+          },
+          "short": {
+            "default": 95,
+            "maximum": 1600,
+            "minimum": 1,
+            "title": "Short",
+            "type": "integer"
+          }
+        },
+        "title": "LabSettings",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -805,6 +852,9 @@
         "title": "Min Impact",
         "type": "integer"
       },
+      "lab": {
+        "$ref": "#/$defs/LabSettings"
+      },
       "balance": {
         "default": "off",
         "enum": [
@@ -974,6 +1024,208 @@
       "program"
     ],
     "title": "Program",
+    "type": "object"
+  },
+  "LabSettings": {
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "default": false,
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "importance": {
+        "default": 0.32,
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Importance",
+        "type": "number"
+      },
+      "urgent": {
+        "default": 0.49,
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Urgent",
+        "type": "number"
+      },
+      "framing": {
+        "default": 0.35,
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Framing",
+        "type": "number"
+      },
+      "attributed": {
+        "default": 0.42,
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Attributed",
+        "type": "number"
+      },
+      "short": {
+        "default": 95,
+        "maximum": 1600,
+        "minimum": 1,
+        "title": "Short",
+        "type": "integer"
+      }
+    },
+    "title": "LabSettings",
+    "type": "object"
+  },
+  "LabResult": {
+    "$defs": {
+      "LabScores": {
+        "additionalProperties": false,
+        "properties": {
+          "anxiety": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Anxiety",
+            "type": "number"
+          },
+          "manipulation": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Manipulation",
+            "type": "number"
+          },
+          "attribution": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attribution",
+            "type": "number"
+          },
+          "importance": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "anxiety",
+          "manipulation",
+          "attribution",
+          "importance"
+        ],
+        "title": "LabScores",
+        "type": "object"
+      },
+      "LabSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "importance": {
+            "default": 0.32,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          },
+          "urgent": {
+            "default": 0.49,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Urgent",
+            "type": "number"
+          },
+          "framing": {
+            "default": 0.35,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Framing",
+            "type": "number"
+          },
+          "attributed": {
+            "default": 0.42,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attributed",
+            "type": "number"
+          },
+          "short": {
+            "default": 95,
+            "maximum": 1600,
+            "minimum": 1,
+            "title": "Short",
+            "type": "integer"
+          }
+        },
+        "title": "LabSettings",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "route": {
+        "enum": [
+          "priority",
+          "context",
+          "review",
+          "optional",
+          "skip"
+        ],
+        "title": "Route",
+        "type": "string"
+      },
+      "status": {
+        "const": "unknown",
+        "default": "unknown",
+        "title": "Status",
+        "type": "string"
+      },
+      "scores": {
+        "$ref": "#/$defs/LabScores"
+      },
+      "thresholds": {
+        "$ref": "#/$defs/LabSettings"
+      },
+      "signals": {
+        "items": {
+          "enum": [
+            "correction",
+            "uncertain",
+            "incomplete",
+            "engagement",
+            "risk",
+            "critical",
+            "stakes",
+            "civic",
+            "world"
+          ],
+          "type": "string"
+        },
+        "title": "Signals",
+        "type": "array"
+      },
+      "reason": {
+        "title": "Reason",
+        "type": "string"
+      },
+      "protected": {
+        "title": "Protected",
+        "type": "boolean"
+      },
+      "filtered": {
+        "title": "Filtered",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "route",
+      "scores",
+      "thresholds",
+      "signals",
+      "reason",
+      "protected",
+      "filtered"
+    ],
+    "title": "LabResult",
     "type": "object"
   },
   "ProgramText": {
@@ -1320,6 +1572,159 @@
   },
   "Explanation": {
     "$defs": {
+      "LabResult": {
+        "additionalProperties": false,
+        "properties": {
+          "route": {
+            "enum": [
+              "priority",
+              "context",
+              "review",
+              "optional",
+              "skip"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "status": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "Status",
+            "type": "string"
+          },
+          "scores": {
+            "$ref": "#/$defs/LabScores"
+          },
+          "thresholds": {
+            "$ref": "#/$defs/LabSettings"
+          },
+          "signals": {
+            "items": {
+              "enum": [
+                "correction",
+                "uncertain",
+                "incomplete",
+                "engagement",
+                "risk",
+                "critical",
+                "stakes",
+                "civic",
+                "world"
+              ],
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
+          "filtered": {
+            "title": "Filtered",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "route",
+          "scores",
+          "thresholds",
+          "signals",
+          "reason",
+          "protected",
+          "filtered"
+        ],
+        "title": "LabResult",
+        "type": "object"
+      },
+      "LabScores": {
+        "additionalProperties": false,
+        "properties": {
+          "anxiety": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Anxiety",
+            "type": "number"
+          },
+          "manipulation": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Manipulation",
+            "type": "number"
+          },
+          "attribution": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attribution",
+            "type": "number"
+          },
+          "importance": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "anxiety",
+          "manipulation",
+          "attribution",
+          "importance"
+        ],
+        "title": "LabScores",
+        "type": "object"
+      },
+      "LabSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "importance": {
+            "default": 0.32,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          },
+          "urgent": {
+            "default": 0.49,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Urgent",
+            "type": "number"
+          },
+          "framing": {
+            "default": 0.35,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Framing",
+            "type": "number"
+          },
+          "attributed": {
+            "default": 0.42,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attributed",
+            "type": "number"
+          },
+          "short": {
+            "default": 95,
+            "maximum": 1600,
+            "minimum": 1,
+            "title": "Short",
+            "type": "integer"
+          }
+        },
+        "title": "LabSettings",
+        "type": "object"
+      },
       "Step": {
         "additionalProperties": false,
         "properties": {
@@ -1387,6 +1792,17 @@
         },
         "title": "Steps",
         "type": "array"
+      },
+      "lab": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LabResult"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "impact_score": {
         "anyOf": [
@@ -1502,6 +1918,17 @@
             "title": "Steps",
             "type": "array"
           },
+          "lab": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LabResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "impact_score": {
             "anyOf": [
               {
@@ -1575,6 +2002,159 @@
           "changed"
         ],
         "title": "Explanation",
+        "type": "object"
+      },
+      "LabResult": {
+        "additionalProperties": false,
+        "properties": {
+          "route": {
+            "enum": [
+              "priority",
+              "context",
+              "review",
+              "optional",
+              "skip"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "status": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "Status",
+            "type": "string"
+          },
+          "scores": {
+            "$ref": "#/$defs/LabScores"
+          },
+          "thresholds": {
+            "$ref": "#/$defs/LabSettings"
+          },
+          "signals": {
+            "items": {
+              "enum": [
+                "correction",
+                "uncertain",
+                "incomplete",
+                "engagement",
+                "risk",
+                "critical",
+                "stakes",
+                "civic",
+                "world"
+              ],
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
+          "filtered": {
+            "title": "Filtered",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "route",
+          "scores",
+          "thresholds",
+          "signals",
+          "reason",
+          "protected",
+          "filtered"
+        ],
+        "title": "LabResult",
+        "type": "object"
+      },
+      "LabScores": {
+        "additionalProperties": false,
+        "properties": {
+          "anxiety": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Anxiety",
+            "type": "number"
+          },
+          "manipulation": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Manipulation",
+            "type": "number"
+          },
+          "attribution": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attribution",
+            "type": "number"
+          },
+          "importance": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "anxiety",
+          "manipulation",
+          "attribution",
+          "importance"
+        ],
+        "title": "LabScores",
+        "type": "object"
+      },
+      "LabSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "importance": {
+            "default": 0.32,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Importance",
+            "type": "number"
+          },
+          "urgent": {
+            "default": 0.49,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Urgent",
+            "type": "number"
+          },
+          "framing": {
+            "default": 0.35,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Framing",
+            "type": "number"
+          },
+          "attributed": {
+            "default": 0.42,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Attributed",
+            "type": "number"
+          },
+          "short": {
+            "default": 95,
+            "maximum": 1600,
+            "minimum": 1,
+            "title": "Short",
+            "type": "integer"
+          }
+        },
+        "title": "LabSettings",
         "type": "object"
       },
       "Step": {

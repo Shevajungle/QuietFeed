@@ -149,6 +149,32 @@ function modal(title,content,verb,done){
   dialog.showModal();
 }
 
+const labThresholds={importance:'Значимость',urgent:'Повышенная значимость',framing:'Давление в тексте',attributed:'Указание источника',short:'Короткий текст, знаков'};
+const labRoutes={
+  priority:'Значимая тема. Сверьте факты с источником.',
+  review:'Может не хватать контекста. Проверьте первоисточник.',
+  context:'Тема для контекста. Факты не проверены.',
+  optional:'Дополнительная тема. Факты не проверены.',
+  skip:'Есть призыв к вовлечению, но сработало исключение. Проверьте источник.'
+};
+function labPanel(){
+  const lab=draft.lab;
+  if(!lab)return '';
+  return `<details class="personal" id="lab">
+    <summary>${icon('settings',19)}Фильтр без нейросетей <span>Эксперимент · ${lab.enabled?'Включён':'Выключен'}</span>${icon('down',17)}</summary>
+    <div class="fields"><label>Экспериментальный фильтр<select name="lab_enabled">
+      ${opt([['off','Выключен'],['on','Включён']],lab.enabled?'on':'off')}
+    </select></label></div>
+    <p>Русские словари помогают отличать важные темы от призывов поставить лайк. Фильтр может скрыть такой призыв и поставить значимую тему раньше при равном приоритете. Он ошибается и не проверяет факты. Причины видны в журнале решений.</p>
+    <p>Этот этап работает на устройстве. Чтобы отключить модели и внешние фильтры на остальных этапах, выберите «Только алгоритм на устройстве» в разделе защиты.</p>
+    <details id="lab-settings"><summary>Настроить пороги ${icon('down',17)}</summary>
+      <p>Для первых четырёх признаков укажите число от 0 до 1. Чем ниже порог, тем чаще срабатывает признак. Короткий вопрос может потребовать дополнительного контекста.</p>
+      <div class="fields">${Object.entries(labThresholds).map(([key,title])=>`<label>${title}
+        <input type="number" required name="lab_${key}" value="${Number.isFinite(lab[key])?lab[key]:''}"
+          ${key==='short'?'min="1" max="1600" step="1"':'min="0" max="1" step="any"'}></label>`).join('')}</div>
+    </details>
+  </details>`;
+}
 function rhythm(){
   const mode=draft.mode, p=profile();
   const cap=mode==='minimal'?3:mode==='vacation'?2:7;
@@ -192,6 +218,7 @@ function rhythm(){
       <p>Меняется только порядок уже отобранных карточек. Если подойдёт цитата из источника, она появится ближе к тяжёлой теме. Если такой цитаты нет, ничего не добавится.</p>
       <p>Оценка по словам может ошибаться. Она не определяет ваше состояние. Срочные оповещения идут отдельно.</p>
     </details>
+    ${labPanel()}
     <details class="personal" id="safety">
       <summary>${icon('shield',19)}Защита и фильтрация${icon('down',17)}</summary>
       <div class="fields"><label>Обработка новостей<select name="protection">
@@ -245,12 +272,14 @@ function shortcuts(){
     `<a class="soft" target="_blank" rel="noopener noreferrer" href="${esc(link.url)}">${esc(link.name)}${icon('out',16)}</a>`).join('')}</div></section>`;
 }
 function card(c,i){
+  const route=!peek&&data.lab_routes?.[c.item_id];
   const domain=new URL(c.source_url).hostname.replace(/^www\./,'');
   const date=c.published_at?new Date(c.published_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'';
   return `<article>
     <div class="byline"><span>0${i+1}</span> ${esc(domain)} ${date?' · '+esc(date):''}
       ${c.document_status?`<em>${docStatus[c.document_status]}</em>`:''}</div>
     <h2>${esc(c.fact)}</h2>
+    ${route?html`<p class="lab-note">Эксперимент · ${labRoutes[route]}</p>`:''}
     <details><summary>Что в моих силах ${icon('down',16)}</summary>
       <h3>Вне вашего контроля</h3><p>${esc(c.outside_control)}</p>
       <h3>Что можно сделать сейчас</h3>
@@ -336,6 +365,14 @@ function visit(i){step=i;render(true);}
 function edit(i){draft=structuredClone(data.prefs);editing=true;expanded=false;visit(i);}
 async function save(){
   if(saving)return;
+  const lab=draft.lab;
+  if(lab){
+    if(Object.keys(labThresholds).some(k=>k!=='short'&&!(lab[k]>=0&&lab[k]<=1)))
+      return notify('Пороги экспериментального фильтра должны быть от 0 до 1.');
+    if(!Number.isInteger(lab.short)||lab.short<1||lab.short>1600)
+      return notify('Укажите целое число знаков от 1 до 1600.');
+    if(lab.urgent<lab.importance)return notify('Повышенная значимость должна быть не ниже обычной.');
+  }
   if(draft.mode==='vacation'&&!draft.focus_topics.length)return notify('Выберите хотя бы одну тему на время отпуска.');
   if(draft.mode==='focus'&&!draft.focus_topics.length&&['—',''].includes(profile().profession))
     return notify('Укажите профессию или выберите рабочие темы.');
@@ -437,12 +474,14 @@ document.addEventListener('click',event=>{
 root.addEventListener('input',event=>{
   const {name,value}=event.target;
   if(['city','profession'].includes(name))profile()[name]=value||'—';
+  if(name?.startsWith('lab_')&&Object.hasOwn(labThresholds,name.slice(4)))draft.lab[name.slice(4)]=event.target.valueAsNumber;
 });
 root.addEventListener('change',event=>{
   const {name,value}=event.target;
   if(['daily_limit','anxiety_threshold'].includes(name))profile()[name]=Number(value);
   else if(name==='evening_hour')profile().evening_hour=value?Number(value):null;
   else if(name==='timezone')profile().timezone=value;
+  else if(name==='lab_enabled')draft.lab.enabled=value==='on';
   else if(['weekly_day','min_impact','balance_after'].includes(name))draft[name]=Number(value);
   else if(['protection','quiet_until','balance'].includes(name))draft[name]=value||null;
   else return;

@@ -1,6 +1,8 @@
 """Disposable synthetic browser demo, with no inherited model, feed or data configuration."""
 
+import argparse
 import socket
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +12,7 @@ import uvicorn
 
 from core.config import Settings
 from core.engines import Analyzer
+from core.lab import LabSettings
 from core.pipeline import Pipeline
 from core.preferences import Preferences
 from core.storage import Storage
@@ -25,7 +28,7 @@ STORIES = [
 ]
 
 
-def prepare(directory: Path) -> Settings:
+def prepare(directory: Path, *, lab: bool = False) -> Settings:
     settings = Settings(data_dir=directory, protection="local")
     prefs = Preferences(
         profile=settings.profile().model_copy(
@@ -40,13 +43,18 @@ def prepare(directory: Path) -> Settings:
         ),
         protection="local",
         balance="calm",
+        lab=LabSettings(enabled=lab),
     )
     now = datetime.now(UTC) - timedelta(minutes=1)
     store = Storage(directory)
     store.save("preferences", prefs.model_dump(mode="json"), now)
     with httpx.Client(trust_env=False) as http:
         pipeline = Pipeline(store, prefs.profile, Analyzer(settings, http), lambda: now)
-        for i, title in enumerate(STORIES):
+        stories = STORIES.copy()
+        if lab:
+            stories[3] = "Учебный пример · Администрация сообщила о новых тарифах."
+            stories.append("Учебный пример · Ставьте лайк и поделитесь картинкой.")
+        for i, title in enumerate(stories):
             now += timedelta(seconds=1)
             pipeline.ingest(
                 RawItem(
@@ -58,17 +66,20 @@ def prepare(directory: Path) -> Settings:
     return settings
 
 
-def main():
+def serve(*, lab=False):
     with TemporaryDirectory(prefix="quietfeed-preview-") as directory, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        settings = prepare(Path(directory))
+        settings = prepare(Path(directory), lab=lab)
         print("Вымышленный выпуск. Для остановки нажмите Ctrl+C.", flush=True)
         print(f"http://127.0.0.1:{sock.getsockname()[1]}/", flush=True)
         server = uvicorn.Server(
             uvicorn.Config(create_app(settings), proxy_headers=False, access_log=False)
         )
-        server.run(sockets=[sock])
+        with suppress(KeyboardInterrupt):
+            server.run(sockets=[sock])
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lab", action="store_true", help="Включить экспериментальный фильтр")
+    serve(lab=parser.parse_args().lab)

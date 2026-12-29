@@ -202,6 +202,7 @@ def register(app: FastAPI, authorized):
             "progress": collection.progress,
             "date": now.astimezone(ZoneInfo(prefs.profile.timezone)).date(),
             "digest": digest,
+            "lab_routes": p.store.lab_routes(digest, now),
             "report": p.store.option("collection"),
         }
 
@@ -265,7 +266,7 @@ def register(app: FastAPI, authorized):
         try:
             check_adapters(p, prefs)
             current = p.preferences()
-            for field in ("balance", "balance_after"):
+            for field in ("balance", "balance_after", "lab"):
                 if field not in prefs.model_fields_set:
                     setattr(prefs, field, getattr(current, field))
             p.store.save("preferences", prefs.model_dump(mode="json"), p.clock())

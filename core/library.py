@@ -21,6 +21,7 @@ BUILTINS = {
     "short": "До трёх карточек",
     "constructive": "Практическая помощь",
     "culture": "Культура и спокойные темы",
+    "lab": "Фильтр без нейросетей · эксперимент",
 }
 LIMIT = 12
 
@@ -109,6 +110,10 @@ def diff(old, new, old_dev=None, new_dev=None):
 def warnings(changes, prefs):
     fields = {entry.field for entry in changes}
     notes = []
+    if prefs.lab.enabled and any(key.startswith("lab.") for key in fields):
+        notes.append(
+            "Эксперимент может ошибочно исключить призыв к вовлечению или изменить порядок при равном приоритете. Он не проверяет достоверность."
+        )
     if "sources" in fields:
         notes.append(
             "Меняются источники или закладки. Проверьте адреса и адаптеры. При сборе узел обратится к включённым источникам."

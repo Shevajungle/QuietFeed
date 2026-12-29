@@ -7,6 +7,7 @@ export function recipe(prefs, options){
     '/week '+prefs.weekly_day, '/impact '+prefs.min_impact,
     '/balance '+(prefs.balance??'off'), '/balance-after '+(prefs.balance_after??1)
   ];
+  if(prefs.lab)lines.push('/lab-settings '+JSON.stringify(prefs.lab));
   if(options)lines.push('/filters '+JSON.stringify(options));
   return lines.join('\n');
 }

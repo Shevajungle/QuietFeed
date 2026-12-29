@@ -14,6 +14,7 @@ import httpx
 import uvicorn
 
 from core.config import Settings
+from examples.preview import prepare
 from main import create_app
 
 
@@ -53,7 +54,7 @@ def seed(url, folder, provider):
         ).raise_for_status()
 
 
-def check():
+def check(*, lab=False):
     with tempfile.TemporaryDirectory(prefix="quietfeed-ui-") as directory, socket.socket() as sock:
         provider = secrets.token_urlsafe(32)
         folder = Path(directory)
@@ -63,6 +64,8 @@ def check():
             qf_alert_token=provider,
             qf_alert_issuers="notice.example.org,notice.example.net",
         )
+        if lab:
+            settings = prepare(folder, lab=True)
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"
         server = uvicorn.Server(
@@ -76,10 +79,14 @@ def check():
                     break
                 time.sleep(0.1)
             assert server.started
-            seed(url, folder, provider)
+            if not lab:
+                seed(url, folder, provider)
             print(f"Testing isolated UI at {url}", flush=True)
             subprocess.run(
-                ["node", "tests/ui_smoke.cjs", url], check=True, timeout=100, env=os.environ.copy()
+                ["node", "tests/ui_smoke.cjs", url, "lab" if lab else "default"],
+                check=True,
+                timeout=100,
+                env=os.environ.copy(),
             )
         finally:
             server.should_exit = True
@@ -88,3 +95,4 @@ def check():
 
 if __name__ == "__main__":
     check()
+    check(lab=True)

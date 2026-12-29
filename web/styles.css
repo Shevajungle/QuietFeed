@@ -125,6 +125,7 @@ dialog .primary{margin-top:18px;width:100%}
 .paper{border-top:1px solid var(--line)}
 article{border-bottom:1px solid var(--line);padding:29px 0;position:relative}
 article h2{max-width:49ch;margin:14px 0;font-size:clamp(23px,2.1vw,30px);line-height:1.28;overflow-wrap:anywhere}
+article .lab-note{margin:4px 0 16px;padding:8px 12px;border-left:3px solid var(--green);background:var(--mint);font-size:14px}
 article h3{margin:12px 0 5px}
 article p{max-width:70ch;overflow-wrap:anywhere}
 article .meta{font-size:14px;margin:18px 0}
@@ -228,6 +229,8 @@ article .meta{font-size:14px;margin:18px 0}
   .top .outline{padding:8px;font-size:12px}
   .brand{font-size:20px}
   .personal summary span{display:none}
+  #lab>summary span{display:block;flex-basis:100%;padding-left:26px}
+  #lab>summary span:before{content:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .bar{position:sticky;bottom:0;padding:16px 0;background:var(--paper);box-shadow:0 10px 0 var(--paper);z-index:2}

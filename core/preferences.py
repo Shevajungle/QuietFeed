@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 from core import rules
 from core.balance import Balance
 from core.decisions import Explanation
+from core.lab import LabSettings
 from schemas import Analysis, CalmCard, Contract, Link, RawItem, Score, ShortText, UserProfile
 
 Mode = Literal["daily", "minimal", "vacation", "focus", "family", "weekly", "quiet", "custom"]
@@ -97,6 +98,7 @@ class Preferences(Contract):
     mode: Mode = "daily"
     protection: Protection = "isolated"
     min_impact: Score = 0
+    lab: LabSettings = Field(default_factory=LabSettings)
     balance: Balance = "off"
     balance_after: int = Field(default=1, ge=1, le=3)
     focus_topics: list[ShortText] = Field(default_factory=list, max_length=30)

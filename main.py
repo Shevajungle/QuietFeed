@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from core import __version__
 from core.alerts import Bell
 from core.benchmark import benchmark
 from core.config import Settings, node_token
@@ -50,7 +51,7 @@ def create_app(
             app.state.pipeline = Pipeline(store, profile, Analyzer(config, client), clock)
             yield
 
-    app = FastAPI(title="QuietFeed", version="1.0", lifespan=lifespan)
+    app = FastAPI(title="QuietFeed", version=__version__, lifespan=lifespan)
     capacity = BoundedSemaphore(2)
 
     def authorized(

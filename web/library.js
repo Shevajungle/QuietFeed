@@ -2,6 +2,8 @@ import {api,escape as esc,html,icon,notify,problem} from './common.js';
 import {checkedSize,recipe} from './commands.js';
 
 const fields={
+  'lab.enabled':'Экспериментальный фильтр','lab.importance':'Значимость','lab.urgent':'Повышенная значимость',
+  'lab.framing':'Давление в тексте','lab.attributed':'Указание источника','lab.short':'Короткий текст, знаков',
   'profile.city':'Город','profile.profession':'Профессия','profile.interests':'Интересы',
   'profile.anxiety_threshold':'Порог фильтра','profile.timezone':'Часовой пояс',
   'profile.daily_limit':'Карточек в день','profile.evening_hour':'Час второго выпуска',
@@ -11,6 +13,7 @@ const fields={
   'developer.blocked':'Исключения','developer.boost':'Приоритеты','developer.prompt':'Промпт'
 };
 const names={
+  'lab.enabled':{true:'Включён',false:'Выключен'},
   mode:{daily:'Обычный',minimal:'Минимализм',vacation:'Отпуск',focus:'Работа',family:'Семейный',weekly:'Раз в неделю',quiet:'Тишина',custom:'Свой режим'},
   protection:{local:'Только на устройстве',isolated:'Выбор цитаты',guarded:'Пересказ с проверками'},
   balance:{off:'Выключено',calm:'Спокойное',positive:'Позитивное',constructive:'Практическая помощь',mixed:'Любое подходящее'},

@@ -247,6 +247,22 @@ class Storage:
             return "weekly", None, hour, limit, used
         return None, None, hour, limit, used
 
+    def lab_routes(self, digest: Digest | None, now: datetime) -> dict[str, str]:
+        if not digest or not digest.cards:
+            return {}
+        ids = [card.item_id for card in digest.cards]
+        marks = ",".join("?" for _ in ids)
+        with closing(self.connect()) as db:
+            rows = db.execute(
+                f"SELECT id,payload FROM decisions WHERE published=1 AND changed>? AND id IN ({marks})",
+                (now.timestamp() - decisions.LIFETIME, *ids),
+            )
+            return {
+                ref: lab.route
+                for ref, raw in rows
+                if (lab := Explanation.model_validate_json(raw).lab)
+            }
+
     def issue(self, prefs: Preferences, now: datetime, *, allow_empty: bool = True) -> Digest:
         local = now.astimezone(ZoneInfo(prefs.profile.timezone))
         day = local.date().isoformat()
@@ -275,8 +291,20 @@ class Storage:
                     decisions.record(db, trace, card.source_url, now, update_only=True)
                     continue
                 ranked.append(Candidate(priority, card, trace, hint or "unknown"))
-            ranked.sort(key=lambda entry: entry.priority, reverse=True)
+
+            def sort_key(entry):
+                lab = entry.trace.lab
+                candidate = bool(prefs.lab.enabled and lab and lab.route in {"priority", "context"})
+                return entry.priority, candidate
+
+            ranked.sort(key=sort_key, reverse=True)
+            other_priorities = {entry.priority for entry in ranked if not sort_key(entry)[1]}
             for place, entry in enumerate(ranked, 1):
+                if sort_key(entry)[1] and entry.priority in other_priorities:
+                    entry.trace.add(
+                        "lab_tiebreak",
+                        "При одинаковом приоритете экспериментальный фильтр ставит значимые темы раньше. Это не подтверждение фактов.",
+                    )
                 entry.trace.rank = place
                 entry.trace.capacity = capacity
                 entry.trace.add(

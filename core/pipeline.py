@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from core import balance, rules
+from core import balance, lab, rules
 from core.decisions import Explanation
 from core.engines import Analyzer
 from core.extensions import Extensions
@@ -118,6 +118,13 @@ class Pipeline:
             if rule.effect == "drop" and rule.matches(request.item):
                 matched(rule, index)
                 return None, "custom_filter"
+        assessment = lab.assess(request.item, prefs.lab)
+        if assessment:
+            if trace:
+                trace.lab = assessment
+                trace.add("lab_" + assessment.route, assessment.explain())
+            if assessment.filtered:
+                return None, "lab_engagement"
         active = prefs.protection != "local"
         if active:
             before = self.extensions.filter(request.item)

@@ -30,13 +30,18 @@ A card gives you a concise fact, an estimated personal relevance score, what is 
 - **Local by default:** the built-in rules do not require a model, API keys or a GPU. Optional Ollama, OpenAI-compatible and external engines can be configured explicitly.
 - **Separate emergency channel:** a red bell can surface an active, reviewed immediate threat outside the normal edition budget and schedule. It requires manual checks or an explicitly configured trusted service; no emergency provider is supplied.
 
-## In this development version
+## New in [v0.3.0](RELEASE_NOTES.md)
 
 - Open **«Почему эта карточка?»** on a published card to inspect the filter, personal relevance, rule numbers and final position. **«Как сработали правила»** shows up to 24 recent decisions over 48 hours. Look up a hidden item by its exact URL. The lookup never visits the site. Explanations omit headlines, full URLs, personal filter values and prompts.
 - Choose **Settings → Режим → Баланс выпуска** to favour a calm, positive or constructive source quotation after one to three consecutive difficult stories. The default is off. Only the order of the already selected cards can change. If no suitable quotation exists, the reader adds nothing. The local word lists can misread tone. They cannot assess your health, verify events or alter the separate alert channel.
 - Open [Programs](http://127.0.0.1:8000/programs). Try [three cards](examples/short.qf), [practical support](examples/constructive.qf) or [culture](examples/culture.qf). Open a UTF-8 `.qf` file, check it, compare current and proposed settings, then choose whether to save a local template, download the checked text or consent to applying it. The [developer console](http://127.0.0.1:8000/developer) has a separate library for [conditional rules](examples/review.qf) and prompts. Inspect exports for personal fields and private URLs before sharing.
+- **Experimental Russian-language filter, off by default.** Open **Настройки → Режим → Фильтр без нейросетей**. Tune thresholds, inspect a decision, or switch it off. A local dictionary can flag missing context, exclude some engagement requests and prefer a potentially important topic when two priorities tie. It can miss corrections and misread useful news. It cannot establish truth. The [sample program](examples/lab.qf) also switches off network models and hooks. The filter switch alone leaves those settings unchanged.
 
-For a separate disposable instance, install the dependencies below and run `python -m examples.preview`. Open the address printed by the command. The sample stories are fictional. Closing the server discards the temporary database.
+### Try a fictional issue
+
+After installing dependencies, run `python launch.py --preview` for an isolated reader, or `python launch.py --preview --lab` to try the experimental filter. In Windows PowerShell, run `& ".\Открыть ленту.cmd" --preview --lab`. Open the loopback address printed by the command. The temporary database is discarded when you stop the server. Try the **Как сработали правила** lookup with `https://sample.example.org/5` in the experiment. The reader does not visit that URL.
+
+The [lab report and CLI guide](plugins/lab/REPORT.md) separate the automatic rules from human evidence review. On the exploratory sample, 81 of 100 posts reached the two higher-priority categories, including all 37 manually marked important and 44 others. The sample informed the rules, so these figures cannot predict future performance.
 
 ## Try it
 

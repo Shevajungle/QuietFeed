@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import AwareDatetime, Field
 
 from core.domains import publisher
+from core.lab import LabResult
 from schemas import Contract, ItemId, Link, Score
 
 WINDOW = 24
@@ -27,6 +28,7 @@ REASONS = {
     "duplicate": "Ссылка или заголовок уже встречались за последние 30 дней.",
     "quiet": "На момент приёма действовала тишина.",
     "unsafe_instructions": "В материале есть признаки команды для модели или приложения.",
+    "lab_engagement": "Материал не передавался анализатору или внешним фильтрам.",
     "custom_filter": "Сработало личное правило исключения.",
     "extension_filter": "Подключённый фильтр не пропустил материал.",
     "no_fact": "Анализатор не выделил подходящий факт.",
@@ -67,6 +69,7 @@ class Explanation(Contract):
         "accepted", "rejected", "duplicate", "quarantined", "deferred", "published"
     ] = "accepted"
     steps: list[Step] = Field(default_factory=list)
+    lab: LabResult | None = None
     impact_score: Score | None = None
     priority: int | None = None
     rank: int | None = Field(default=None, ge=1)

@@ -17,11 +17,13 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m pytest -q
+      - run: python -m plugins.lab.quiet examples/lab.json --enabled --cards
       - run: for file in examples/*.qf; do python -m core.language "$file"; done
       - run: for file in web/*.js; do node --check "$file"; done
       - run: docker compose --profile demo config --quiet
       - run: docker compose run --rm --build demo
       - run: docker compose up -d --wait core
+      - run: docker compose exec -T core python -m plugins.lab.quiet examples/lab.json --enabled --cards
       - run: docker compose exec -T core python plugins/ingestors/rss_laws_parser.py examples/bulletin.xml
       - run: docker compose exec -T core python plugins/renderers/cli_viewer.py
       - run: docker compose restart core && docker compose up -d --wait core

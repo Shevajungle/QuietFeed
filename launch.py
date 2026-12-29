@@ -1,5 +1,6 @@
 """Запуск локального читателя через Python 3.12+ без ввода ключей."""
 
+import argparse
 import os
 import shutil
 import subprocess
@@ -67,6 +68,18 @@ if __name__ == "__main__":
     os.chdir(ROOT)
     if sys.version_info < (3, 12):  # noqa: UP036 — launcher may run outside the environment
         sys.exit("Для запуска нужен Python 3.12 или новее.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Проверить окружение без запуска")
+    mode.add_argument("--preview", action="store_true", help="Временный выпуск на отдельном порту")
+    parser.add_argument("--lab", action="store_true", help="Добавить эксперимент в пробный выпуск")
+    args = parser.parse_args()
+    if args.lab and not args.preview:
+        parser.error("--lab требует --preview")
     dependencies()
-    if "--check" not in sys.argv:
+    if args.preview:
+        from examples.preview import serve
+
+        serve(lab=args.lab)
+    elif not args.check:
         launch()

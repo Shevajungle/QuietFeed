@@ -9,6 +9,7 @@ from pathlib import Path
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
 
 from core.config import Settings
+from core.lab import LabSettings
 from core.preferences import Condition, DeveloperOptions, Preferences, Source
 from core.storage import Storage
 from schemas import Contract, Link, safe_text
@@ -28,6 +29,8 @@ class Program(Contract):
 COMMANDS = {
     "mode": "daily | minimal | vacation | focus | family | weekly | quiet | custom",
     "limit": "1…7",
+    "lab": "on | off (экспериментальный фильтр)",
+    "lab-settings": "JSON LabSettings",
     "balance": "off | calm | positive | constructive | mixed",
     "balance-after": "1…3",
     "evening": "1…23 | off",
@@ -88,6 +91,12 @@ def compile_program(
                 p[cmd] = arg
             elif cmd in {"mode", "protect"}:
                 data["protection" if cmd == "protect" else "mode"] = arg
+            elif cmd == "lab":
+                if arg not in ("on", "off"):
+                    raise ValueError("Допустимо только /lab on или /lab off")
+                data["lab"]["enabled"] = arg == "on"
+            elif cmd == "lab-settings":
+                data["lab"] = LabSettings.model_validate_json(arg).model_dump()
             elif cmd == "balance":
                 data["balance"] = arg
             elif cmd == "balance-after":
@@ -223,6 +232,7 @@ def main():
             {
                 "applied": args.apply,
                 "mode": result.mode,
+                "lab": result.lab.enabled,
                 "balance": result.balance,
                 "balance_after": result.balance_after,
                 "sources": len(result.sources),

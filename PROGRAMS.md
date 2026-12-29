@@ -16,6 +16,12 @@ This asks for a practical resource after two consecutive difficult items. Other 
 
 Start with [short.qf](examples/short.qf), [culture.qf](examples/culture.qf) or [constructive.qf](examples/constructive.qf). [review.qf](examples/review.qf) needs the developer context. [morning.qf](examples/morning.qf) also replaces interests, changes processing, configures outside sources and sets a prompt. Read it before applying it.
 
+## Opt into the experimental prefilter
+
+Use `/lab on` and `/lab off` to toggle the Russian rule set while keeping the thresholds. Use `/lab-settings` followed by a JSON object to replace all lab settings. Missing fields revert to their defaults. The [template](examples/lab.qf) also selects `/protect local`. Thresholds `importance`, `urgent`, `framing` and `attributed` are finite numbers from 0 to 1. Require `urgent >= importance` and an integer `short` from 1 to 1600. The higher importance threshold has no connection to emergency alerts.
+
+Read `Explanation.lab` when present. Use `filtered` for effective exclusion and `outcome` for the final disposition. A protected document can have a `skip` suggestion without being excluded. The local rules always return `status: "unknown"`. Scores are text features with no probability or clinical interpretation. Refer to [LabSettings and LabResult](extensions.schema.json), [integration tests](tests/test_lab.py) and the [CLI guide](plugins/lab/REPORT.md). The reader accepts no configuration paths, ledgers or executable code in these settings.
+
 ## Choose a trust boundary
 
 A node has one owner. A normal feed plugin uses a node bearer token and can read a single decision by reference. Library editing is restricted to the same-origin local owner interface. A node token alone cannot edit the library.

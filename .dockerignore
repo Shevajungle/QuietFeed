@@ -6,6 +6,9 @@
 !core/
 !core/*.py
 !plugins/
+!plugins/lab/
+!plugins/lab/*.py
+!plugins/lab/config.json
 !plugins/ingestors/
 !plugins/ingestors/*.py
 !plugins/renderers/
@@ -15,6 +18,7 @@
 !examples/*.py
 !examples/*.qf
 !examples/extensions.json
+!examples/lab.json
 !web/
 !web/*
 **/__pycache__/
