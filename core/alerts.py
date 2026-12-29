@@ -9,21 +9,12 @@ from hashlib import sha256
 from typing import Literal, Self
 
 from fastapi import Depends, HTTPException, Request
-from publicsuffixlist import PublicSuffixList
 from pydantic import AwareDatetime, field_validator, model_validator
 
+from core.domains import publisher
 from core.protection import suspicious
 from core.storage import Storage
 from schemas import Contract, Link, Sentence, ShortText
-
-SUFFIXES = PublicSuffixList(accept_unknown=False, only_icann=True)
-HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}")
-
-
-def publisher(host: str) -> str | None:
-    if not HOST.fullmatch(host) or len(host) > 253:
-        return None
-    return SUFFIXES.privatesuffix(host)
 
 
 def authorized_issuers(config, node_token: str) -> set[str]:

@@ -6,22 +6,30 @@ import shlex
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError, field_validator
 
 from core.config import Settings
 from core.preferences import Condition, DeveloperOptions, Preferences, Source
 from core.storage import Storage
-from schemas import Contract, Link
+from schemas import Contract, Link, safe_text
 
 
 class Program(Contract):
     program: str = Field(min_length=1, max_length=60000)
     apply: bool = False
 
+    @field_validator("program")
+    @classmethod
+    def clean_program(cls, value):
+        safe_text(value)
+        return value
+
 
 COMMANDS = {
     "mode": "daily | minimal | vacation | focus | family | weekly | quiet | custom",
     "limit": "1…7",
+    "balance": "off | calm | positive | constructive | mixed",
+    "balance-after": "1…3",
     "evening": "1…23 | off",
     "threshold": "0…10",
     "impact": "0…10",
@@ -56,6 +64,9 @@ PRIVILEGED = {"block", "boost", "prompt", "filters", "when", "rules"}
 def compile_program(
     program: str, prefs: Preferences, dev: DeveloperOptions, privileged: bool = False
 ):
+    if len(program) > 60000:
+        raise ValueError("Слишком длинная программа")
+    safe_text(program)
     data = prefs.model_dump(mode="json")
     options = dev.model_dump()
     count = 0
@@ -77,6 +88,10 @@ def compile_program(
                 p[cmd] = arg
             elif cmd in {"mode", "protect"}:
                 data["protection" if cmd == "protect" else "mode"] = arg
+            elif cmd == "balance":
+                data["balance"] = arg
+            elif cmd == "balance-after":
+                data["balance_after"] = int(arg)
             elif cmd in {"limit", "threshold"}:
                 p["daily_limit" if cmd == "limit" else "anxiety_threshold"] = int(arg)
             elif cmd in {"impact", "week"}:
@@ -147,7 +162,17 @@ def compile_program(
                     data["focus_topics"] = target
         except (ValueError, TypeError, KeyError, RecursionError) as exc:
             detail = (
-                "Проверьте тип и формат значения" if isinstance(exc, ValidationError) else str(exc)
+                str(exc)
+                if str(exc).startswith(
+                    (
+                        "Нужна команда",
+                        "Команда доступна",
+                        "Сначала добавьте",
+                        "Пример /when",
+                        "Допустимо только",
+                    )
+                )
+                else "Проверьте тип и формат значения"
             )
             raise ValueError(f"Строка {line_no}. {detail[:180]}") from exc
     if not count:
@@ -181,10 +206,16 @@ def main():
     )
     dev = DeveloperOptions.model_validate(store.option("developer") or {})
     try:
-        job = Program(program=args.file.read_text(encoding="utf-8-sig"), apply=args.apply)
+        with args.file.open("rb") as file:
+            body = file.read(65537)
+        if len(body) > 65536:
+            raise ValueError("Файл больше 64 КиБ")
+        job = Program(program=body.decode("utf-8-sig"), apply=args.apply)
         result, options = compile_program(job.program, initial, dev, True)
-    except ValueError as exc:
-        parser.error(str(exc))
+    except ValidationError:
+        parser.error("Проверьте значения и сочетание настроек")
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc)[:230])
     if args.apply:
         save_plan(store, result, options, datetime.now(UTC))
     print(
@@ -192,6 +223,8 @@ def main():
             {
                 "applied": args.apply,
                 "mode": result.mode,
+                "balance": result.balance,
+                "balance_after": result.balance_after,
                 "sources": len(result.sources),
                 "topics": len(result.profile.interests),
                 "protection": result.protection,

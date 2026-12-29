@@ -30,6 +30,14 @@ A card gives you a concise fact, an estimated personal relevance score, what is 
 - **Local by default:** the built-in rules do not require a model, API keys or a GPU. Optional Ollama, OpenAI-compatible and external engines can be configured explicitly.
 - **Separate emergency channel:** a red bell can surface an active, reviewed immediate threat outside the normal edition budget and schedule. It requires manual checks or an explicitly configured trusted service; no emergency provider is supplied.
 
+## In this development version
+
+- Open **«Почему эта карточка?»** on a published card to inspect the filter, personal relevance, rule numbers and final position. **«Как сработали правила»** shows up to 24 recent decisions over 48 hours. Look up a hidden item by its exact URL. The lookup never visits the site. Explanations omit headlines, full URLs, personal filter values and prompts.
+- Choose **Settings → Режим → Баланс выпуска** to favour a calm, positive or constructive source quotation after one to three consecutive difficult stories. The default is off. Only the order of the already selected cards can change. If no suitable quotation exists, the reader adds nothing. The local word lists can misread tone. They cannot assess your health, verify events or alter the separate alert channel.
+- Open [Programs](http://127.0.0.1:8000/programs). Try [three cards](examples/short.qf), [practical support](examples/constructive.qf) or [culture](examples/culture.qf). Open a UTF-8 `.qf` file, check it, compare current and proposed settings, then choose whether to save a local template, download the checked text or consent to applying it. The [developer console](http://127.0.0.1:8000/developer) has a separate library for [conditional rules](examples/review.qf) and prompts. Inspect exports for personal fields and private URLs before sharing.
+
+For a separate disposable instance, install the dependencies below and run `python -m examples.preview`. Open the address printed by the command. The sample stories are fictional. Closing the server discards the temporary database.
+
 ## Try it
 
 ### Windows, macOS or Linux
@@ -107,7 +115,7 @@ python -m core.language examples/morning.qf
 
 Run it in the same activated environment and data directory as the node. To apply instead of previewing, append `--apply`. The interpreter validates the entire program before saving it atomically, and cannot change an already published edition. Rules cannot raise the daily budget above seven, remove quarantine, execute arbitrary code or publish emergency alerts.
 
-See [LANGUAGE.md](LANGUAGE.md) for the current grammar (in Russian).
+See [LANGUAGE.md](LANGUAGE.md) for the grammar and [the client guide](PROGRAMS.md) for a complete preview/apply exchange, examples and the trust boundary.
 
 ## Build your own client or filter
 
@@ -115,7 +123,11 @@ QuietFeed runs one owner-controlled node (FastAPI + Pydantic + SQLite). There is
 
 | Interface | Purpose |
 | --- | --- |
-| `POST /ingest` | Submit a source item to the normal pipeline |
+| `POST /ingest` | Submit a source item. Read the optional `X-QuietFeed-Decision` response header |
+| `GET /decisions/{ref}` | Fetch one decision using the node token and the returned reference |
+| `GET /reader/decisions` | Read a finite local decision window in the reader session |
+| `GET /reader/programs` | List built-in and personal reader templates |
+| `POST /reader/programs/preview` and `/reader/programs/apply` | Review a change, then apply it with explicit consent |
 | `GET /digest/status` | Check readiness without freezing an edition |
 | `GET /digest` | Get a finite edition; the first read freezes it, even if empty |
 | `GET /protocol` | Base JSON schemas |
@@ -168,7 +180,7 @@ python -m ruff format --check .
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-The 0.2 source passed 105 automated tests in the development environment. The Docker Compose configuration has been checked; a full Docker runtime test has not yet been verified on the development machine.
+Run `python -m core.contracts` after changing extension models. To test the actual browser UI, make Playwright available to Node and run `python -m tests.ui_smoke` with a local Chromium browser. Set `QF_TEST_CHANNEL=msedge` to use an installed Edge. This test uses a loopback port, disposable profile, synthetic articles and a synthetic alert. Docker checks run separately in the [CI workflow](.github/workflows/ci.yml).
 
 ## Contribute
 

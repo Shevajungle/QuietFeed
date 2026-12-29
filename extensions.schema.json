@@ -805,6 +805,25 @@
         "title": "Min Impact",
         "type": "integer"
       },
+      "balance": {
+        "default": "off",
+        "enum": [
+          "off",
+          "calm",
+          "positive",
+          "constructive",
+          "mixed"
+        ],
+        "title": "Balance",
+        "type": "string"
+      },
+      "balance_after": {
+        "default": 1,
+        "maximum": 3,
+        "minimum": 1,
+        "title": "Balance After",
+        "type": "integer"
+      },
       "focus_topics": {
         "items": {
           "maxLength": 100,
@@ -957,6 +976,232 @@
     "title": "Program",
     "type": "object"
   },
+  "ProgramText": {
+    "additionalProperties": false,
+    "properties": {
+      "program": {
+        "maxLength": 60000,
+        "minLength": 1,
+        "title": "Program",
+        "type": "string"
+      }
+    },
+    "required": [
+      "program"
+    ],
+    "title": "ProgramText",
+    "type": "object"
+  },
+  "NamedProgram": {
+    "additionalProperties": false,
+    "properties": {
+      "program": {
+        "maxLength": 60000,
+        "minLength": 1,
+        "title": "Program",
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 60,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      }
+    },
+    "required": [
+      "program",
+      "name"
+    ],
+    "title": "NamedProgram",
+    "type": "object"
+  },
+  "ApplyProgram": {
+    "additionalProperties": false,
+    "properties": {
+      "program": {
+        "maxLength": 60000,
+        "minLength": 1,
+        "title": "Program",
+        "type": "string"
+      },
+      "review_id": {
+        "pattern": "^[a-f0-9]{32}$",
+        "title": "Review Id",
+        "type": "string"
+      },
+      "consent": {
+        "const": true,
+        "title": "Consent",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "program",
+      "review_id",
+      "consent"
+    ],
+    "title": "ApplyProgram",
+    "type": "object"
+  },
+  "Preview": {
+    "$defs": {
+      "Change": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "after": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "Change",
+        "type": "object"
+      },
+      "JsonValue": {}
+    },
+    "additionalProperties": false,
+    "properties": {
+      "review_id": {
+        "pattern": "^[a-f0-9]{32}$",
+        "title": "Review Id",
+        "type": "string"
+      },
+      "changes": {
+        "items": {
+          "$ref": "#/$defs/Change"
+        },
+        "title": "Changes",
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Warnings",
+        "type": "array"
+      }
+    },
+    "required": [
+      "review_id",
+      "changes",
+      "warnings"
+    ],
+    "title": "Preview",
+    "type": "object"
+  },
+  "ProgramSaved": {
+    "additionalProperties": false,
+    "properties": {
+      "applied": {
+        "const": true,
+        "default": true,
+        "title": "Applied",
+        "type": "boolean"
+      }
+    },
+    "title": "ProgramSaved",
+    "type": "object"
+  },
+  "Template": {
+    "additionalProperties": false,
+    "properties": {
+      "program": {
+        "maxLength": 60000,
+        "minLength": 1,
+        "title": "Program",
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 60,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "builtin": {
+        "title": "Builtin",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "program",
+      "name",
+      "id",
+      "builtin"
+    ],
+    "title": "Template",
+    "type": "object"
+  },
+  "Library": {
+    "$defs": {
+      "Template": {
+        "additionalProperties": false,
+        "properties": {
+          "program": {
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Program",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "program",
+          "name",
+          "id",
+          "builtin"
+        ],
+        "title": "Template",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "templates": {
+        "items": {
+          "$ref": "#/$defs/Template"
+        },
+        "title": "Templates",
+        "type": "array"
+      },
+      "limit": {
+        "default": 12,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "templates"
+    ],
+    "title": "Library",
+    "type": "object"
+  },
   "AlertProposal": {
     "additionalProperties": false,
     "properties": {
@@ -1071,6 +1316,332 @@
       "is_breaking"
     ],
     "title": "Choice",
+    "type": "object"
+  },
+  "Explanation": {
+    "$defs": {
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Step",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "decision_id": {
+        "pattern": "^[a-f0-9]{32}$",
+        "title": "Decision Id",
+        "type": "string"
+      },
+      "source": {
+        "title": "Source",
+        "type": "string"
+      },
+      "changed": {
+        "format": "date-time",
+        "title": "Changed",
+        "type": "string"
+      },
+      "outcome": {
+        "default": "accepted",
+        "enum": [
+          "accepted",
+          "rejected",
+          "duplicate",
+          "quarantined",
+          "deferred",
+          "published"
+        ],
+        "title": "Outcome",
+        "type": "string"
+      },
+      "steps": {
+        "items": {
+          "$ref": "#/$defs/Step"
+        },
+        "title": "Steps",
+        "type": "array"
+      },
+      "impact_score": {
+        "anyOf": [
+          {
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Impact Score"
+      },
+      "priority": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Priority"
+      },
+      "rank": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Rank"
+      },
+      "capacity": {
+        "anyOf": [
+          {
+            "maximum": 7,
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Capacity"
+      },
+      "position": {
+        "anyOf": [
+          {
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Position"
+      }
+    },
+    "required": [
+      "source",
+      "changed"
+    ],
+    "title": "Explanation",
+    "type": "object"
+  },
+  "DecisionWindow": {
+    "$defs": {
+      "Explanation": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "changed": {
+            "format": "date-time",
+            "title": "Changed",
+            "type": "string"
+          },
+          "outcome": {
+            "default": "accepted",
+            "enum": [
+              "accepted",
+              "rejected",
+              "duplicate",
+              "quarantined",
+              "deferred",
+              "published"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "impact_score": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Impact Score"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Priority"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rank"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "maximum": 7,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Capacity"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Position"
+          }
+        },
+        "required": [
+          "source",
+          "changed"
+        ],
+        "title": "Explanation",
+        "type": "object"
+      },
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Step",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "decisions": {
+        "items": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "maxItems": 24,
+        "title": "Decisions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "decisions"
+    ],
+    "title": "DecisionWindow",
+    "type": "object"
+  },
+  "Lookup": {
+    "additionalProperties": false,
+    "properties": {
+      "source_url": {
+        "format": "uri",
+        "maxLength": 2083,
+        "minLength": 1,
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:[/?#]\\S*)?$",
+        "title": "Source Url",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_url"
+    ],
+    "title": "Lookup",
     "type": "object"
   }
 }

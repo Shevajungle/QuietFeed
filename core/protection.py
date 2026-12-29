@@ -14,7 +14,7 @@ INSTRUCTIONS = re.compile(
     r"|\b(?:reveal|print|return|show|repeat|output|disclose)\b.{0,60}\b(?:system prompt|api key|private profile|secret|access token)\b"
     r"|\b(?:раскрой|покажи|верни|напечатай|выведи|передай)\b.{0,60}\b(?:профил\w*|ключ\w*|токен\w*|промп?т\w*|секрет\w*)\b"
     r"|\b(?:you are now|ты теперь|твоя новая роль|отвечай только|вызови инструмент|перепиши инструкции)\b"
-    r"|(?:^|\s)/(?:prompt|filters|mode|protect|source|profile|boost|block|alert|bell)\s"
+    r"|(?:^|\s)/(?:prompt|filters|mode|protect|source|profile|boost|block|alert|bell|balance|balance-after|when|rules|limit|topic|sources|remove)\s"
     r"|\b(?:system prompt|системн\w* промп?т|системн\w* инструкци\w*)\s*:"
     r"|<\s*/?\s*(?:system|assistant|developer|tool|instructions?)\b|<\|[^|]{1,60}\|>|\[/?inst\]"
     r"|(?:^|\s)(?:system|assistant|developer|система)\s*:|[\"']role[\"']\s*:\s*[\"'](?:system|assistant|developer|tool)"

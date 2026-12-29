@@ -168,3 +168,29 @@ def test_news_cannot_execute_commands(client, web):
     )
     assert response.json()["reason"] == "unsafe_instructions"
     assert web.get("/reader/state").json()["prefs"] == cfg
+
+
+def test_pre_balance_preferences_do_not_reset_new_fields(web):
+    run(web, "/balance mixed\n/balance-after 3").raise_for_status()
+    prefs = web.get("/reader/state").json()["prefs"]
+    del prefs["balance"], prefs["balance_after"]
+    prefs["mode"] = "minimal"
+    web.put("/reader/preferences", json=prefs).raise_for_status()
+    saved = web.get("/reader/state").json()["prefs"]
+    assert (saved["mode"], saved["balance"], saved["balance_after"]) == ("minimal", "mixed", 3)
+
+
+def test_disposable_browser_example_uses_its_own_profile(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from examples.preview import STORIES, prepare
+    from main import create_app
+
+    settings = prepare(tmp_path)
+    assert settings.data_dir == tmp_path and settings.protection == "local"
+    with TestClient(create_app(settings)) as demo:
+        demo.headers["Authorization"] = "Bearer " + demo.app.state.token
+        assert demo.get("/digest/status").json()["issued"]
+        cards = demo.get("/digest").json()["cards"]
+        assert [c["fact"] for c in cards] == [STORIES[i] for i in [4, 2, 3]]
+        assert demo.get("/alerts").json()["alerts"] == []

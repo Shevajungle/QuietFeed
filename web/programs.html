@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Библиотека программ · Тихая лента</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/programs.js"></script>
+</head>
+<body>
+  <aside id="alerts" aria-live="assertive" aria-label="Срочные оповещения"></aside>
+  <header><div class="wrap top">
+    <a class="brand" href="/"><img src="/static/mark.svg" width="40" height="38" alt="">Тихая лента</a>
+    <a class="outline" href="/">К чтению</a>
+  </div></header>
+  <main class="wrap dev" id="app">
+    <section class="hero">
+      <div><h1>Программы .qf</h1>
+        <p>Наборы настроек для вашей ленты. Выберите пример или откройте файл и посмотрите, что изменится.</p>
+      </div>
+      <img class="view" src="/static/landscape.svg" alt="">
+    </section>
+    <section class="dev-card" id="library"><p>Открываем библиотеку…</p></section>
+    <div class="bottom"><a href="/developer">Правила и промпт для разработчиков</a></div>
+  </main>
+  <div class="notice" role="status" id="notice" hidden></div>
+</body>
+</html>

@@ -1,9 +1,9 @@
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from uuid import uuid4
 
-from core import rules
+from core import balance, rules
+from core.decisions import Explanation
 from core.engines import Analyzer
 from core.extensions import Extensions
 from core.preferences import DeveloperOptions, Preferences
@@ -71,34 +71,92 @@ class Pipeline:
         return DeveloperOptions.model_validate(self.store.option("developer") or {})
 
     def analyze(
-        self, request: EngineRequest, prefs: Preferences, dev: DeveloperOptions
+        self,
+        request: EngineRequest,
+        prefs: Preferences,
+        dev: DeveloperOptions,
+        trace: Explanation | None = None,
     ) -> tuple[Analysis | None, str | None]:
         if inspect_item(request.item):
             return None, "unsafe_instructions"
         text = rules.normalize(f"{request.item.title} {request.item.text}")
-        if any(rules.matches(word, text) for word in dev.blocked) or any(
-            rule.effect == "drop" and rule.matches(request.item) for rule in dev.rules
-        ):
-            return None, "custom_filter"
+        for index, word in enumerate(dev.blocked, 1):
+            if rules.matches(word, text):
+                if trace:
+                    trace.add("blocked", f"Совпало выражение №{index} из списка исключений.", index)
+                return None, "custom_filter"
+
+        def matched(rule, index):
+            if trace:
+                field = {
+                    "title": "заголовок",
+                    "text": "текст",
+                    "host": "домен",
+                    "kind": "тип материала",
+                    "status": "статус документа",
+                    "score": "влияние",
+                    "flag": "признаки давления",
+                }[rule.field]
+                op = {
+                    "contains": "содержит",
+                    "equals": "совпадает",
+                    "at_least": "не ниже",
+                    "below": "ниже",
+                }[rule.op]
+                effect = {
+                    "drop": "исключить",
+                    "quarantine": "отправить на проверку",
+                    "boost": "поднять приоритет",
+                }[rule.effect]
+                trace.add(
+                    "rule_" + rule.effect,
+                    f"Правило №{index} ({field}, {op}) — {effect}.",
+                    index,
+                )
+
+        for index, rule in enumerate(dev.rules, 1):
+            if rule.effect == "drop" and rule.matches(request.item):
+                matched(rule, index)
+                return None, "custom_filter"
         active = prefs.protection != "local"
         if active:
             before = self.extensions.filter(request.item)
             if not before.allow:
+                if trace:
+                    trace.add("before_analyze", "Решение принято расширением до анализа.")
                 return None, "extension_filter"
         result = self.analyzer.analyze(request, prefs.protection, dev.prompt)
         if result is None:
             return None, "no_fact"
+        if trace:
+            trace.impact_score = result.impact_score
+            if result.is_breaking and not request.item.is_breaking:
+                trace.add("breaking_engine")
         if active:
             after = self.extensions.filter(request.item, result)
             if not after.allow:
+                if trace:
+                    trace.add("after_analyze", "Решение принято расширением после анализа.")
                 return None, "extension_filter"
+            if trace and (before.quarantine or after.quarantine):
+                trace.add("hook_quarantine", "Расширение запросило ручную проверку.")
+
             result.is_breaking |= before.quarantine or after.quarantine
             result.manipulations = list(
                 dict.fromkeys(result.manipulations + before.manipulations + after.manipulations)
             )
         if reason := guard(request, result):
+            if trace and reason == "below_threshold":
+                trace.add(
+                    "threshold",
+                    f"Влияние {result.impact_score}/10, порог {request.profile.anxiety_threshold}/10.",
+                )
             return None, reason
-        effects = {r.effect for r in dev.rules if r.matches(request.item, result)}
+        effects = set()
+        for index, rule in enumerate(dev.rules, 1):
+            if rule.matches(request.item, result):
+                matched(rule, index)
+                effects.add(rule.effect)
         if "drop" in effects:
             return None, "custom_filter"
         result.is_breaking |= "quarantine" in effects
@@ -121,44 +179,81 @@ class Pipeline:
             request, self.preferences().protection, self.developer().prompt
         )
 
-    def ingest(self, item: RawItem, *, feed: str | None = None) -> Receipt:
+    def ingest(
+        self, item: RawItem, *, feed: str | None = None, decision_id: str | None = None
+    ) -> Receipt:
+        now = self.clock()
+        trace = Explanation.begin(item.source_url, now, decision_id)
+
+        def reject(reason: str, existing: str | None = None):
+            trace.outcome = "duplicate" if existing else "rejected"
+            trace.add(reason)
+            self.store.attempt(trace, item.source_url, self.clock())
+            if existing:
+                return Receipt(status="duplicate", item_id=existing)
+            return Receipt(status="rejected", reason=reason)
+
         # 1. Не отправляем мусор и уже известные материалы сетевому движку.
         if reason := rules.prefilter(item):
-            return Receipt(status="rejected", reason=reason)
-        now = self.clock()
+            return reject(reason)
         if item.published_at and item.published_at > now + timedelta(minutes=5):
-            return Receipt(status="rejected", reason="future_date")
+            return reject("future_date")
         keys = rules.fingerprints(item)
         if existing := self.store.duplicate(keys, now):
-            return Receipt(status="duplicate", item_id=existing)
+            return reject("duplicate", existing)
 
         # 2. Сетевой вызов выполняется вне транзакции SQLite.
         prefs, dev = self.preferences(), self.developer()
         if prefs.pause(now) == "quiet":
-            return Receipt(status="rejected", reason="quiet")
+            return reject("quiet")
         result, reason = self.analyze(
-            EngineRequest(item=item, profile=prefs.effective()), prefs, dev
+            EngineRequest(item=item, profile=prefs.effective()), prefs, dev, trace
         )
         if result is None:
-            return Receipt(status="rejected", reason=reason)
+            return reject(reason or "no_fact")
 
         # 3. Движок не может назначить источник, статус документа или снять карантин.
         hot = item.is_breaking or result.is_breaking or "urgency" in result.manipulations
+        trace.add("passed")
+        if item.is_breaking:
+            trace.add("breaking_source")
+        if "urgency" in result.manipulations:
+            trace.add("urgency")
+        if hot:
+            trace.outcome = "quarantined"
         card = CalmCard(
-            item_id=uuid4().hex,
+            item_id=trace.decision_id,
             source_url=item.source_url,
             kind=item.kind,
             document_status=item.document_status,
             published_at=item.published_at,
             **result.model_dump(exclude={"is_breaking"}),
         )
-        weight = 2 if any(rules.matches(t, rules.normalize(card.fact)) for t in dev.boost) else 0
+        weight = 0
+        for index, word in enumerate(dev.boost, 1):
+            if rules.matches(word, rules.normalize(card.fact)):
+                trace.add("boost", f"Совпало выражение №{index} из списка приоритетов.", index)
+                weight = 2
+                break
         if any(r.effect == "boost" and r.matches(item, result) for r in dev.rules):
             weight = 2
+        if weight:
+            trace.add("weight", "Личные правила добавили 2 балла.")
         if prefs.protection != "local":
-            weight += self.extensions.rank(item, result)
+            extra = self.extensions.rank(item, result)
+            if extra:
+                trace.add("rank", f"Поправка расширений {extra:+}.")
+            weight += extra
         return self.store.enqueue(
-            card, keys, hot, self.clock(), feed=feed, weight=weight, weekly=prefs.mode == "weekly"
+            card,
+            keys,
+            hot,
+            self.clock(),
+            trace=trace,
+            hint=balance.hint(item, card),
+            feed=feed,
+            weight=weight,
+            weekly=prefs.mode == "weekly",
         )
 
     def digest(self) -> Digest:

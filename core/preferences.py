@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, field_validator, model_validator
 
 from core import rules
+from core.balance import Balance
+from core.decisions import Explanation
 from schemas import Analysis, CalmCard, Contract, Link, RawItem, Score, ShortText, UserProfile
 
 Mode = Literal["daily", "minimal", "vacation", "focus", "family", "weekly", "quiet", "custom"]
@@ -95,6 +97,8 @@ class Preferences(Contract):
     mode: Mode = "daily"
     protection: Protection = "isolated"
     min_impact: Score = 0
+    balance: Balance = "off"
+    balance_after: int = Field(default=1, ge=1, le=3)
     focus_topics: list[ShortText] = Field(default_factory=list, max_length=30)
     weekly_day: int = Field(default=6, ge=0, le=6)
     quiet_until: date | None = None
@@ -136,11 +140,19 @@ class Preferences(Contract):
             return "weekly"
         return None
 
-    def priority(self, card: CalmCard, feed: str | None, weight: int) -> int | None:
+    def priority(
+        self, card: CalmCard, feed: str | None, weight: int, trace: Explanation | None = None
+    ) -> int | None:
+        def note(code):
+            if trace:
+                trace.add(code)
+
         source = next((s for s in self.sources if str(s.url) == feed), None)
         if feed and (not source or not source.enabled or source.kind == "service"):
+            note("disabled")
             return None
         if self.mode == "custom" and card.impact_score < self.min_impact:
+            note("min_impact")
             return None
         text = rules.normalize(card.fact)
 
@@ -155,16 +167,39 @@ class Preferences(Contract):
         if self.mode == "family" and not any(
             relevant(t) for t in ("Семья", "Образование", "Здоровье", "Мой город")
         ):
+            note("family")
             return None
         if (
             self.mode in {"focus", "vacation"}
             and not any(relevant(t) for t in self.focus_topics)
             and (self.mode != "focus" or not rules.matches(self.profile.profession, text))
         ):
+            note("focus")
             return None
         favorite = bool(source and source.favorite)
         affinity = any(relevant(t) for t in self.profile.interests)
-        return card.impact_score + 2 * favorite + 2 * affinity + weight
+        if favorite:
+            note("favorite")
+        if affinity:
+            note("affinity")
+        total = card.impact_score + 2 * favorite + 2 * affinity + weight
+        if trace:
+            label = {
+                "daily": "Обычный",
+                "minimal": "Минимализм",
+                "vacation": "Отпуск",
+                "focus": "Работа",
+                "family": "Семейный",
+                "weekly": "Раз в неделю",
+                "quiet": "Тишина",
+                "custom": "Свой режим",
+            }[self.mode]
+            trace.impact_score = card.impact_score
+            trace.priority = total
+            trace.add(
+                "priority", f"Режим «{label}». Влияние на вас оценено в {card.impact_score} из 10."
+            )
+        return total
 
 
 class Condition(Contract):

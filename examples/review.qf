@@ -1,0 +1,5 @@
+# Только для редактора. Проекты документов требуют отдельной проверки.
+/when status equals draft then quarantine
+/when kind equals document then boost
+/balance mixed
+/balance-after 1

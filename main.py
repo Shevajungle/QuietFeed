@@ -4,9 +4,10 @@ from datetime import UTC, datetime
 from secrets import compare_digest
 from threading import BoundedSemaphore
 from typing import Annotated, Literal
+from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, Security
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, Security
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -71,15 +72,20 @@ def create_app(
 
     @app.middleware("http")
     async def limits(request: Request, call_next):
-        if request.method in {"POST", "PUT"} and request.url.path in {
-            "/ingest",
-            "/reader/preferences",
-            "/dev/config",
-            "/reader/commands",
-            "/dev/commands",
-            "/alerts",
-            "/alerts/verified",
-        }:
+        if request.method in {"POST", "PUT"} and (
+            request.url.path.rstrip("/").startswith(("/reader/programs", "/dev/programs"))
+            or request.url.path.rstrip("/")
+            in {
+                "/ingest",
+                "/reader/preferences",
+                "/reader/decisions/lookup",
+                "/dev/config",
+                "/reader/commands",
+                "/dev/commands",
+                "/alerts",
+                "/alerts/verified",
+            }
+        ):
             length = request.headers.get("content-length", "")
             if not length.isdecimal():
                 return JSONResponse({"detail": "Требуется Content-Length"}, status_code=411)
@@ -90,7 +96,7 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
-        if request.url.path in {"/", "/developer"}:
+        if request.url.path in {"/", "/developer", "/programs"}:
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"
             )
@@ -117,10 +123,14 @@ def create_app(
     @app.post("/ingest", response_model=Receipt)
     def ingest(
         item: RawItem,
+        response: Response,
         pipeline: Annotated[Pipeline, Depends(authorized)],
         slot: Annotated[None, Depends(analysis_slot)],
     ) -> Receipt:
-        return pipeline.ingest(item)
+        ref = uuid4().hex
+        receipt = pipeline.ingest(item, decision_id=ref)
+        response.headers["X-QuietFeed-Decision"] = ref
+        return receipt
 
     @app.get("/digest", response_model=Digest)
     def digest(pipeline: Annotated[Pipeline, Depends(authorized)]) -> Digest:

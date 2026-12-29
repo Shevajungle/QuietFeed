@@ -2,6 +2,10 @@ import {api, brand, escape as esc, hero, html, icon, notify, problem} from './co
 import {watchAlerts} from './bell.js';
 import {checkedSize,recipe} from './commands.js';
 
+import {historyPanel,watchDecisions,why} from './decisions.js';
+
+watchDecisions();
+const programs='<a href="/programs">'+icon('book',16)+'Программы .qf</a>';
 const root=document.querySelector('#app');
 const dialog=document.querySelector('#dialog');
 const modes=[
@@ -175,6 +179,19 @@ function rhythm(){
        ${opt(Array.from({length:11},(_,i)=>[i,i===0?'Любое':i+' из 10']),draft.min_impact)}</select></label>`:''}
     <label>Часовой пояс<select name="timezone">${opt(zones,p.timezone)}</select></label>
     </div>`}</div>
+    <details class="personal" id="balance">
+      <summary>${icon('leaf',19)}Баланс выпуска <span>${draft.balance==='off'?'Выключен':'Включён'}</span>${icon('down',17)}</summary>
+      <div class="fields">
+        <label>После тяжёлых тем<select name="balance">
+          ${opt([['off','Сохранить обычный порядок'],['calm','Спокойная тема'],['positive','Положительное событие'],['constructive','Практическая помощь'],['mixed','Любой из трёх вариантов']],draft.balance)}
+        </select></label>
+        <label>Как часто<select name="balance_after" ${draft.balance==='off'?'disabled':''}>
+          ${opt([[1,'После одной тяжёлой темы'],[2,'После двух подряд'],[3,'После трёх подряд']],draft.balance_after)}
+        </select></label>
+      </div>
+      <p>Меняется только порядок уже отобранных карточек. Если подойдёт цитата из источника, она появится ближе к тяжёлой теме. Если такой цитаты нет, ничего не добавится.</p>
+      <p>Оценка по словам может ошибаться. Она не определяет ваше состояние. Срочные оповещения идут отдельно.</p>
+    </details>
     <details class="personal" id="safety">
       <summary>${icon('shield',19)}Защита и фильтрация${icon('down',17)}</summary>
       <div class="fields"><label>Обработка новостей<select name="protection">
@@ -218,7 +235,7 @@ function setup(){
       ${btn('next',next+icon('arrow',20),'primary')}</div>
     </div>
     ${editing?`<p class="caption">Новые настройки применятся к следующему выпуску. Уже открытый выпуск сохранится.</p>`:''}
-    <div class="bottom">${editing?`<a href="/developer">${icon('code',16)}Для разработчиков</a>`:''}</div>
+    <div class="bottom">${programs}${editing?`<a href="/developer">${icon('code',16)}Для разработчиков</a>`:''}</div>
   </main>`;
 }
 function shortcuts(){
@@ -240,6 +257,7 @@ function card(c,i){
       ${c.actions.map(s=>html`<p>${s}</p>`).join('')}
       <p class="meta">Личное влияние · ${c.impact_score}/10${c.manipulations.length?' · В оригинале встречается '+c.manipulations.map(l=>labels[l]).join(', '):''}</p>
     </details>
+    ${peek?'':why(c.item_id)}
     <div class="article-links">
       ${peek?'<span>Учебная карточка</span>':`<a href="${esc(c.source_url)}" target="_blank" rel="noopener noreferrer">Первоисточник ${icon('out',16)}</a>`}
       ${c.confirmation_url?`<a href="${esc(c.confirmation_url)}" target="_blank" rel="noopener noreferrer">Подтверждение ${icon('out',16)}</a>`:''}
@@ -290,7 +308,7 @@ function paper(){
       <div class="end"><h2>На этом всё</h2>${btn(peek?'return':'finish',peek?'Вернуться к настройке':'Закрыть выпуск','primary')}</div></div>`;
   }
   return mainHeader+`<main class="wrap journal">${hero(title,subtitle)}${content}
-    ${peek?'':shortcuts()}${!peek&&!data.busy?`<div class="bottom"><a href="/developer">${icon('code',16)}Для разработчиков</a></div>`:''}</main>`;
+    ${peek?'':shortcuts()}${!peek&&!data.busy&&!closed?historyPanel():''}${!peek&&!data.busy?`<div class="bottom">${programs}<a href="/developer">${icon('code',16)}Для разработчиков</a></div>`:''}</main>`;
 }
 
 function render(top=false){
@@ -341,8 +359,10 @@ async function save(){
 }
 async function status(){
   clearTimeout(pollId);
-  Object.assign(data,await api('/reader/status'));
-  if(!editing&&!peek)render();
+  const current=await api('/reader/status');
+  const changed=Object.keys(current).some(key=>JSON.stringify(current[key])!==JSON.stringify(data[key]));
+  Object.assign(data,current);
+  if(changed&&!editing&&!peek)render();
   if(data.busy)pollId=setTimeout(()=>status().catch(problem),900);
 }
 async function collect(){
@@ -406,6 +426,11 @@ async function handle(button){
   render();
 }
 document.addEventListener('click',event=>{
+  if(event.target.closest('a[href="/programs"]')&&editable()&&JSON.stringify(data.prefs)!==JSON.stringify(draft)
+     && !window.confirm('Перейти в библиотеку? Несохранённые изменения формы будут потеряны.')){
+    event.preventDefault();
+    return;
+  }
   const button=event.target.closest('button[data-action]');
   if(button&&!button.disabled&&!saving)handle(button).catch(problem);
 });
@@ -418,14 +443,15 @@ root.addEventListener('change',event=>{
   if(['daily_limit','anxiety_threshold'].includes(name))profile()[name]=Number(value);
   else if(name==='evening_hour')profile().evening_hour=value?Number(value):null;
   else if(name==='timezone')profile().timezone=value;
-  else if(['weekly_day','min_impact'].includes(name))draft[name]=Number(value);
-  else if(['protection','quiet_until'].includes(name))draft[name]=value||null;
+  else if(['weekly_day','min_impact','balance_after'].includes(name))draft[name]=Number(value);
+  else if(['protection','quiet_until','balance'].includes(name))draft[name]=value||null;
   else return;
   if(profile().daily_limit===1&&profile().evening_hour!=null){
     if(name==='evening_hour')profile().daily_limit=2;else profile().evening_hour=null;
     notify('Для двух выпусков нужны хотя бы две карточки.');
   }
   render();
+  root.querySelector('[name="'+name+'"]')?.focus({preventScroll:true});
 });
 async function start(){
   await api('/reader/session','POST');

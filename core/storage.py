@@ -8,6 +8,9 @@ from zoneinfo import ZoneInfo
 
 from pydantic import HttpUrl
 
+from core import decisions
+from core.balance import Candidate, Hint, arrange
+from core.decisions import Explanation
 from core.preferences import Preferences
 from schemas import CalmCard, Digest, Receipt
 
@@ -48,10 +51,12 @@ class Storage:
         self.path = directory / "quietfeed.sqlite3"
         with closing(self.connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(DDL)
+            db.executescript(DDL + decisions.DDL)
             existing = {row[1] for row in db.execute("PRAGMA table_info(items)")}
             for name, spec in [
                 ("feed", "TEXT"),
+                ("trace", "TEXT"),
+                ("hint", "TEXT"),
                 ("weight", "INTEGER DEFAULT 0"),
                 ("expires", "REAL"),
             ]:
@@ -66,9 +71,10 @@ class Storage:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             timestamp = now.timestamp()
+            db.execute("DELETE FROM decisions WHERE changed<=?", (timestamp - decisions.LIFETIME,))
             db.execute("DELETE FROM items WHERE created <= ?", (timestamp - DEDUP_TTL,))
             db.execute(
-                """UPDATE items SET state='spent', card=NULL, feed=NULL
+                """UPDATE items SET state='spent', card=NULL, feed=NULL, trace=NULL, hint=NULL
                    WHERE COALESCE(expires, created + ?) <= ? AND card IS NOT NULL""",
                 (QUEUE_TTL, timestamp),
             )
@@ -123,6 +129,22 @@ class Storage:
         with closing(self.connect()) as db:
             return self._find(db, keys, now)
 
+    def attempt(self, trace: Explanation, url: HttpUrl, now: datetime):
+        with self.transaction(now) as db:
+            decisions.record(db, trace, url, now)
+
+    def history(self, now: datetime, *, decision_id: str | None = None, url: HttpUrl | None = None):
+        with closing(self.connect()) as db:
+            return decisions.window(db, now, decision_id=decision_id, url=url)
+
+    @staticmethod
+    def initial_trace(raw, card, now):
+        if raw:
+            return Explanation.model_validate_json(raw)
+        trace = Explanation.begin(card.source_url, now, card.item_id)
+        trace.add("legacy")
+        return trace
+
     def enqueue(
         self,
         card: CalmCard,
@@ -130,17 +152,24 @@ class Storage:
         quarantine: bool,
         now: datetime,
         *,
+        trace: Explanation | None = None,
+        hint: Hint = "unknown",
         feed: str | None = None,
         weight: int = 0,
         weekly: bool = False,
     ) -> Receipt:
         with self.transaction(now) as db:
             # Другой процесс мог принять ту же запись, пока модель отвечала.
+            trace = trace or self.initial_trace(None, card, now)
             if existing := self._find(db, keys, now):
+                duplicate = Explanation.begin(card.source_url, now, trace.decision_id)
+                duplicate.outcome = "duplicate"
+                duplicate.add("duplicate")
+                decisions.record(db, duplicate, card.source_url, now)
                 return Receipt(status="duplicate", item_id=existing)
             db.execute(
-                """INSERT INTO items (id, link_hash, title_hash, created, score, state, card,feed,weight,expires)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO items (id, link_hash, title_hash, created, score, state, card,feed,weight,expires,trace,hint)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     card.item_id,
                     *keys,
@@ -151,8 +180,11 @@ class Storage:
                     feed,
                     weight,
                     now.timestamp() + (7 * DAY if weekly and not quarantine else QUEUE_TTL),
+                    trace.model_dump_json(),
+                    hint,
                 ),
             )
+            decisions.record(db, trace, card.source_url, now)
             self.event(db, "item.quarantined" if quarantine else "item.accepted", now, card.item_id)
         return Receipt(
             status="quarantined" if quarantine else "accepted",
@@ -168,15 +200,19 @@ class Storage:
     def confirm(self, item_id: str, url: HttpUrl, now: datetime) -> bool:
         with self.transaction(now) as db:
             row = db.execute(
-                "SELECT card FROM items WHERE id=? AND state='quarantine'", (item_id,)
+                "SELECT card,trace FROM items WHERE id=? AND state='quarantine'", (item_id,)
             ).fetchone()
             if not row:
                 return False
             card = CalmCard.model_validate_json(row[0])
             card.confirmation_url = url
+            trace = self.initial_trace(row[1], card, now)
+            trace.outcome = "accepted"
+            trace.add("confirmed")
+            decisions.record(db, trace, card.source_url, now)
             db.execute(
-                "UPDATE items SET state='ready', card=? WHERE id=?",
-                (card.model_dump_json(), item_id),
+                "UPDATE items SET state='ready', card=?, trace=? WHERE id=?",
+                (card.model_dump_json(), trace.model_dump_json(), item_id),
             )
             self.event(db, "item.confirmed", now, item_id)
             return True
@@ -228,22 +264,47 @@ class Storage:
             edition = "daily" if hour is None else ("evening" if evening else "morning")
             capacity = (limit + 1) // 2 if edition == "morning" else limit - used
             ranked = []
-            for raw, feed, weight in db.execute(
-                "SELECT card,feed,weight FROM items WHERE state='ready' ORDER BY created DESC,id"
+            for raw, feed, weight, base, hint in db.execute(
+                "SELECT card,feed,weight,trace,hint FROM items WHERE state='ready' ORDER BY created DESC,id"
             ):
                 card = CalmCard.model_validate_json(raw)
-                priority = prefs.priority(card, feed, weight)
-                if priority is not None:
-                    ranked.append((priority, card))
-            ranked.sort(key=lambda pair: pair[0], reverse=True)
-            cards = [card for _, card in ranked[:capacity]]
+                trace = self.initial_trace(base, card, now)
+                priority = prefs.priority(card, feed, weight, trace)
+                if priority is None:
+                    trace.outcome = "deferred"
+                    decisions.record(db, trace, card.source_url, now, update_only=True)
+                    continue
+                ranked.append(Candidate(priority, card, trace, hint or "unknown"))
+            ranked.sort(key=lambda entry: entry.priority, reverse=True)
+            for place, entry in enumerate(ranked, 1):
+                entry.trace.rank = place
+                entry.trace.capacity = capacity
+                entry.trace.add(
+                    "ranked",
+                    f"Приоритет {entry.priority}, место {place} при отборе. В этом выпуске до {capacity} карточек.",
+                )
+                if place > capacity:
+                    entry.trace.outcome = "deferred"
+                    entry.trace.add(
+                        "limit",
+                        "Места закончились. До истечения срока карточка остаётся в очереди.",
+                    )
+                    decisions.record(db, entry.trace, entry.card.source_url, now, update_only=True)
+            chosen = ranked[:capacity]
+            arrange(chosen, prefs.balance, prefs.balance_after)
+            cards = [entry.card for entry in chosen]
+            for place, entry in enumerate(chosen, 1):
+                entry.trace.outcome = "published"
+                entry.trace.position = place
+                entry.trace.add("published", f"Выпуск от {day}, карточка №{place}.")
+                decisions.record(db, entry.trace, entry.card.source_url, now)
             digest = Digest(
                 day=local.date(), edition=edition, issued_at=now, daily_limit=limit, cards=cards
             )
             if not cards and not allow_empty:
                 return digest
             db.executemany(
-                "UPDATE items SET state='spent', card=NULL, feed=NULL WHERE id=?",
+                "UPDATE items SET state='spent', card=NULL, feed=NULL,trace=NULL,hint=NULL WHERE id=?",
                 [(card.item_id,) for card in cards],
             )
             db.execute(

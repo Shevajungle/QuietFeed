@@ -14,13 +14,15 @@ from fastapi.staticfiles import StaticFiles
 from core import feeds
 from core.alerts import authorized_issuers, register_alerts
 from core.contracts import extension_protocol
+from core.decisions import DecisionWindow, Explanation, Lookup
 from core.engines import SELECTOR, SYSTEM, EngineError
 from core.language import COMMANDS, Program, compile_program, save_plan
+from core.library import register_programs
 from core.pipeline import Pipeline
 from core.preferences import CATALOG, TOPICS, DeveloperOptions, Preferences, Source
 from core.rules import extract
 from plugins.ingestors.rss_laws_parser import convert, entries
-from schemas import RawItem, UserProfile
+from schemas import ItemId, RawItem, UserProfile
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = logging.getLogger(__name__)
@@ -114,6 +116,10 @@ def register(app: FastAPI, authorized):
     def home():
         return FileResponse(ROOT / "web/index.html")
 
+    @app.get("/programs", include_in_schema=False)
+    def programs_page():
+        return FileResponse(ROOT / "web/programs.html")
+
     @app.get("/developer", include_in_schema=False)
     def developers():
         return FileResponse(ROOT / "web/developer.html")
@@ -136,10 +142,15 @@ def register(app: FastAPI, authorized):
         if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
             raise HTTPException(403, "Требуется исходное окно приложения")
 
+    # Cookies are shared across ports. Keep parallel local versions signed in independently.
+    def cookie_name(request: Request, name: str):
+        port = request.url.port
+        return name if port in {None, 8000} else f"{name}_{port}"
+
     @app.post("/reader/session", dependencies=[Depends(local)])
     def begin(request: Request, response: Response):
         response.set_cookie(
-            "qf_reader",
+            cookie_name(request, "qf_reader"),
             session,
             httponly=True,
             secure=request.url.scheme == "https",
@@ -151,7 +162,7 @@ def register(app: FastAPI, authorized):
     def reader(request: Request):
         local(request)
         if not secrets.compare_digest(
-            request.cookies.get("qf_reader", "").encode(), session.encode()
+            request.cookies.get(cookie_name(request, "qf_reader"), "").encode(), session.encode()
         ):
             raise HTTPException(401, "Обновите страницу для входа")
         return app.state.pipeline
@@ -159,7 +170,7 @@ def register(app: FastAPI, authorized):
     @app.post("/reader/developer/confirm", dependencies=[Depends(reader)])
     def acknowledge(request: Request, response: Response):
         response.set_cookie(
-            "qf_ack",
+            cookie_name(request, "qf_ack"),
             acknowledged,
             httponly=True,
             secure=request.url.scheme == "https",
@@ -172,7 +183,7 @@ def register(app: FastAPI, authorized):
     def developer(request: Request):
         local(request)
         if not secrets.compare_digest(
-            request.cookies.get("qf_ack", "").encode(),
+            request.cookies.get(cookie_name(request, "qf_ack"), "").encode(),
             acknowledged.encode(),
         ):
             raise HTTPException(403, "Сначала прочитайте предупреждение")
@@ -194,12 +205,9 @@ def register(app: FastAPI, authorized):
             "report": p.store.option("collection"),
         }
 
-    @app.get("/reader/state")
-    def state(p: Pipeline = as_reader):
+    def visible_preferences(p):
         prefs = p.preferences()
-        onboarded = bool(p.store.option("preferences"))
-        values = prefs.model_dump(mode="json")
-        if not onboarded and (
+        if not p.store.option("preferences") and (
             prefs.profile.city,
             prefs.profile.profession,
             prefs.profile.interests,
@@ -208,7 +216,16 @@ def register(app: FastAPI, authorized):
             "преподаватель",
             ["транспорт", "библиотека", "образование"],
         ):
-            values["profile"].update(city="—", profession="—", interests=[])
+            prefs.profile = prefs.profile.model_copy(
+                update={"city": "—", "profession": "—", "interests": []}
+            )
+        return prefs
+
+    @app.get("/reader/state")
+    def state(p: Pipeline = as_reader):
+        prefs = visible_preferences(p)
+        onboarded = bool(p.store.option("preferences"))
+        values = prefs.model_dump(mode="json")
         return {
             "configured": onboarded,
             "prefs": values,
@@ -238,12 +255,19 @@ def register(app: FastAPI, authorized):
         if any(s.enabled and s.adapter and s.adapter not in known for s in prefs.sources):
             raise HTTPException(422, "Адаптер источника не найден")
 
+    for prefix, auth in [("/reader", reader), ("/dev", developer)]:
+        register_programs(app, prefix, auth, collection.lock, check_adapters, visible_preferences)
+
     @app.put("/reader/preferences")
     def save(prefs: Preferences, p: Pipeline = as_reader):
         if not collection.lock.acquire(blocking=False):
             raise HTTPException(409, "Подождите окончания сбора")
         try:
             check_adapters(p, prefs)
+            current = p.preferences()
+            for field in ("balance", "balance_after"):
+                if field not in prefs.model_fields_set:
+                    setattr(prefs, field, getattr(current, field))
             p.store.save("preferences", prefs.model_dump(mode="json"), p.clock())
             return {"saved": True}
         finally:
@@ -311,6 +335,28 @@ def register(app: FastAPI, authorized):
     def events(after: int = 0, p: Pipeline = as_plugin):
         return {"events": p.store.events(max(0, min(after, 2**63 - 1)), p.clock())}
 
+    @app.get("/reader/decisions")
+    def recent(p: Pipeline = as_reader) -> DecisionWindow:
+        return p.store.history(p.clock())
+
+    @app.post("/reader/decisions/lookup")
+    def lookup(query: Lookup, p: Pipeline = as_reader) -> DecisionWindow:
+        return p.store.history(p.clock(), url=query.source_url)
+
+    def explain(ref: str, p: Pipeline):
+        rows = p.store.history(p.clock(), decision_id=ref).decisions
+        if not rows:
+            raise HTTPException(404, "Объяснение не сохранилось или срок хранения истёк.")
+        return rows[0]
+
+    @app.get("/reader/decisions/{ref}")
+    def reader_explanation(ref: ItemId, p: Pipeline = as_reader) -> Explanation:
+        return explain(ref, p)
+
+    @app.get("/decisions/{ref}")
+    def plugin_explanation(ref: ItemId, p: Pipeline = as_plugin) -> Explanation:
+        return explain(ref, p)
+
     @app.get("/dev/config")
     def developer_state(p: Pipeline = as_dev):
         prefs = p.preferences()
@@ -325,5 +371,10 @@ def register(app: FastAPI, authorized):
 
     @app.put("/dev/config")
     def update_developer(options: DeveloperOptions, p: Pipeline = as_dev):
-        p.store.save("developer", options.model_dump(), p.clock())
-        return {"saved": True}
+        if not collection.lock.acquire(blocking=False):
+            raise HTTPException(409, "Подождите окончания сбора")
+        try:
+            p.store.save("developer", options.model_dump(), p.clock())
+            return {"saved": True}
+        finally:
+            collection.lock.release()
