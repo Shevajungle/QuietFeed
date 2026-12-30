@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from core import feeds
+from core.preferences import Source
 from schemas import RawItem
 
 
@@ -136,6 +137,52 @@ def test_json_feed():
         "news",
     )
     assert str(RawItem(**raw).source_url) == "https://example.org/x"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(
+            b"""<feed xmlns="http://www.w3.org/2005/Atom">
+                <title>Bulletin</title><id>urn:example:bulletin</id>
+                <updated>2026-03-09T12:00:00Z</updated>
+                <author><name>Library</name></author>
+                <entry>
+                    <id>urn:example:42</id><title>Library hours</title>
+                    <link rel="self" href="42.atom"/>
+                    <link rel="alternate" href="../news/42"/>
+                    <updated>2026-03-08T09:30:00+03:00</updated>
+                    <summary>Open on Sundays.</summary>
+                </entry>
+            </feed>""",
+            id="atom-updated-without-published",
+        ),
+        pytest.param(
+            b"""{
+                "version": "https://jsonfeed.org/version/1.1",
+                "title": "Bulletin",
+                "items": [{
+                    "id": "42", "title": "Library hours",
+                    "url": "https://news.example.org/news/42",
+                    "content_html": "<p>Open on <b>Sundays.</b></p>",
+                    "date_published": "2026-03-08T06:30:00Z",
+                    "date_modified": "2026-03-09T12:00:00Z"
+                }]
+            }""",
+            id="json-feed-html-with-publication-and-modification-dates",
+        ),
+    ],
+)
+def test_fetch_feed_variants(monkeypatch, data):
+    source = Source(name="Bulletin", url="https://example.org/feed")
+    monkeypatch.setattr(feeds, "download", lambda _: ("https://news.example.org/feeds/main", data))
+
+    (article,) = feeds.fetch(source)
+
+    assert article.title == "Library hours"
+    assert str(article.source_url) == "https://news.example.org/news/42"
+    assert article.published_at == datetime(2026, 3, 8, 6, 30, tzinfo=UTC)
+    assert article.text == "Open on Sundays."
 
 
 def test_conditional_program_and_guardrails(client, web):
